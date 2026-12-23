@@ -1,1 +1,1 @@
-# super-genius-planner
+chore: init repository
