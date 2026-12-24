@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LAM211/super-genius-planner/schemas/tasks.schema.json",
+  "title": "Super Genius Planner TASKS.json",
+  "type": "object",
+  "required": [
+    "plan_id",
+    "target_repo",
+    "status",
+    "created_at",
+    "guardrails",
+    "tasks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "pattern": "^plan-[0-9]+$"
+    },
+    "planner_issue_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "approved", "in_progress", "blocked", "done"]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "guardrails": {
+      "type": "object",
+      "required": ["forbidden_paths", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "forbidden_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "rules": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "phase",
+          "title",
+          "priority",
+          "status",
+          "depends_on",
+          "goal",
+          "allowed_paths",
+          "acceptance_criteria",
+          "verification",
+          "max_attempts",
+          "attempts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^T[0-9]+$"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["must", "should", "could"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "in_progress", "blocked", "done"]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^T[0-9]+$"
+            }
+          },
+          "goal": {
+            "type": "string"
+          },
+          "allowed_paths": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "context_files": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "verification": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "max_attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notes": {
+            "type": "string"
+          },
+          "last_error_category": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
