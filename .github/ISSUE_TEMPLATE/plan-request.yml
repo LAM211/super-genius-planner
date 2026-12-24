@@ -1,0 +1,78 @@
+name: Plan Request
+description: Request a plan or architecture for a target app repository.
+title: "[Plan] "
+labels:
+  - plan:request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security Notice:** Do not include tokens, passwords, keystores, API keys, or any secrets in this issue.
+  - type: input
+    id: target_repo
+    attributes:
+      label: Target Repo
+      description: owner/repo of the app repository
+      placeholder: LAM211/your-app-repo
+    validations:
+      required: true
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: Request Type
+      options:
+        - New App
+        - New Feature
+        - Bug Fix
+        - Refactor
+        - Data / Content Update
+        - Planning Only
+    validations:
+      required: true
+  - type: dropdown
+    id: complexity_mode
+    attributes:
+      label: Complexity Mode
+      options:
+        - Auto
+        - 4 Sections (Simple)
+        - 7 Sections (Standard)
+        - 7+ Sections (Complex)
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: rough_idea
+    attributes:
+      label: Rough Idea / Problem
+      description: Describe the idea or problem in simple language.
+      placeholder: Explain what you want to build or fix.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Optional constraints that must be followed.
+      placeholder: e.g., offline-first, 0-cost, do not modify original text.
+    validations:
+      required: false
+  - type: input
+    id: existing_context
+    attributes:
+      label: Existing Context / Files
+      description: Optional paths to existing SPEC, plans, or errors.
+      placeholder: docs/plans/plan-1/REPORT.html
+    validations:
+      required: false
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Normal
+        - High
+        - Urgent
+      default: 0
+    validations:
+      required: false
