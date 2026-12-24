@@ -1,0 +1,28 @@
+{
+  "plan_id": "plan-{{ISSUE_NUMBER}}",
+  "planner_issue_number": {{ISSUE_NUMBER}},
+  "target_repo": "{{TARGET_REPO}}",
+  "rev": 1,
+  "status": "draft",
+  "created_at": "{{CREATED_AT}}",
+  "updated_at": "{{UPDATED_AT}}",
+  "guardrails": {
+    "forbidden_paths": [
+      ".github/workflows/**",
+      "scripts/**",
+      "apps-registry.json",
+      "*.keystore",
+      "*.jks"
+    ],
+    "rules": [
+      "Do not delete or weaken tests, lint, schema, or validators.",
+      "Do not hardcode secrets.",
+      "Ask before guessing missing requirements.",
+      "Do not bypass phase gates.",
+      "Do not downgrade versionCode.",
+      "Do not weaken preflight or diff guard."
+    ]
+  },
+  "open_questions": [],
+  "tasks": []
+}
