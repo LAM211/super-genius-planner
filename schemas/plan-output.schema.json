@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LAM211/super-genius-planner/schemas/plan-output.schema.json",
+  "title": "Super Genius Planner Output",
+  "type": "object",
+  "required": [
+    "summary",
+    "assumptions",
+    "master_prompt",
+    "phases",
+    "weak_points",
+    "verification_checklist",
+    "diagram_spec"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 10
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "master_prompt": {
+      "type": "object",
+      "required": [
+        "section_mode",
+        "role",
+        "context_goal",
+        "reasoning_process",
+        "constraints",
+        "output_format",
+        "self_critique"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "section_mode": {
+          "type": "string",
+          "enum": ["4", "7", "7+"]
+        },
+        "role": { "type": "string" },
+        "context_goal": { "type": "string" },
+        "comparison": {
+          "type": "object",
+          "properties": {
+            "working": { "type": "string" },
+            "failing": { "type": "string" },
+            "desired": { "type": "string" },
+            "undesired": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "reasoning_process": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "constraints": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "edge_cases": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "output_format": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "self_critique": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "phase_gate": { "type": "string" },
+        "guardrails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "verification_rollback": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "goal", "tasks"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "goal": { "type": "string" },
+          "gate_rule": { "type": "string" },
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "goal",
+                "allowed_paths",
+                "acceptance_criteria",
+                "verification"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "priority": {
+                  "type": "string",
+                  "enum": ["must", "should", "could"]
+                },
+                "depends_on": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "goal": { "type": "string" },
+                "allowed_paths": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "context_files": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "acceptance_criteria": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "verification": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "max_attempts": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "notes": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "weak_points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["area", "risk_level", "impact", "fix", "priority"],
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "logic",
+              "architecture",
+              "security",
+              "performance",
+              "rate_limit",
+              "quota",
+              "data_integrity",
+              "build",
+              "signing",
+              "ota",
+              "cost",
+              "time",
+              "maintainability",
+              "ux",
+              "unicode"
+            ]
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"]
+          },
+          "impact": { "type": "string" },
+          "fix": { "type": "string" },
+          "priority": {
+            "type": "string",
+            "enum": ["p0", "p1", "p2", "p3"]
+          }
+        }
+      }
+    },
+    "verification_checklist": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "diagram_spec": {
+      "type": "object",
+      "required": ["title", "nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "group": { "type": "string" }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "type": "string" },
+              "to": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    }
+  }
+}
