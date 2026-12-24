@@ -1,0 +1,61 @@
+# Master Prompt — {{TITLE}}
+
+**Plan ID:** {{PLAN_ID}}  
+**Target Repo:** {{TARGET_REPO}}  
+**Section Mode:** {{SECTION_MODE}}  
+**Complexity:** {{COMPLEXITY}}  
+
+---
+
+## 1. ROLE
+{{ROLE}}
+
+## 2. CONTEXT & GOAL
+{{CONTEXT_GOAL}}
+
+{{#COMPARISON}}
+## 3. EXAMPLES / COMPARISON
+- Working: {{WORKING}}
+- Failing: {{FAILING}}
+- Desired: {{DESIRED}}
+- Undesired: {{UNDESIRED}}
+{{/COMPARISON}}
+
+## 4. REASONING / PROCESS
+{{REASONING_PROCESS}}
+
+## 5. CONSTRAINTS & EDGE CASES
+### Constraints
+{{CONSTRAINTS}}
+
+### Edge Cases
+{{EDGE_CASES}}
+
+## 6. OUTPUT FORMAT
+{{OUTPUT_FORMAT}}
+
+## 7. SELF-CRITIQUE & REFINE
+{{SELF_CRITIQUE}}
+
+{{#PHASE_GATE}}
+## 8. PHASE GATE
+{{PHASE_GATE}}
+{{/PHASE_GATE}}
+
+{{#GUARDRAILS}}
+## 9. GUARDRAILS
+{{GUARDRAILS}}
+{{/GUARDRAILS}}
+
+{{#VERIFICATION_ROLLBACK}}
+## 10. VERIFICATION & ROLLBACK
+{{VERIFICATION_ROLLBACK}}
+{{/VERIFICATION_ROLLBACK}}
+
+---
+
+## Assumptions
+{{ASSUMPTIONS}}
+
+## Open Questions
+{{OPEN_QUESTIONS}}
