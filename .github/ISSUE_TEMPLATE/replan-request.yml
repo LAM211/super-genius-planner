@@ -1,0 +1,53 @@
+name: Replan Request
+description: Request the planner to revise an existing plan after a failure or new instruction.
+title: "[Replan] "
+labels:
+  - plan:replan
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security Notice:** Do not include tokens, passwords, keystores, API keys, or any secrets in this issue.
+  - type: input
+    id: target_repo
+    attributes:
+      label: Target Repo
+      description: owner/repo of the app repository
+      placeholder: LAM211/your-app-repo
+    validations:
+      required: true
+  - type: input
+    id: original_plan_issue
+    attributes:
+      label: Original Plan Issue Number
+      description: The planner issue number that produced the original plan.
+      placeholder: "12"
+    validations:
+      required: true
+  - type: textarea
+    id: failure_summary
+    attributes:
+      label: Failure Summary or New Instruction
+      description: Summarize the failure or the new instruction. Do not paste full logs or secrets.
+      placeholder: Describe what failed and what should change.
+    validations:
+      required: true
+  - type: input
+    id: hub_run_url
+    attributes:
+      label: Hub Run URL (optional)
+      description: Link to the failing workflow run if available.
+      placeholder: https://github.com/.../actions/runs/...
+    validations:
+      required: false
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Normal
+        - High
+        - Urgent
+      default: 0
+    validations:
+      required: false
