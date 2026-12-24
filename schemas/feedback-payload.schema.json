@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LAM211/super-genius-planner/schemas/feedback-payload.schema.json",
+  "title": "Hub to Planner Feedback Payload",
+  "type": "object",
+  "required": [
+    "target_repo",
+    "plan_id",
+    "hub_run_id",
+    "hub_run_url",
+    "failed_stage",
+    "error_category",
+    "error_summary",
+    "attempt_count"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "target_repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "planner_issue_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^plan-[0-9]+$"
+    },
+    "hub_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hub_run_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "failed_stage": {
+      "type": "string",
+      "enum": [
+        "diff_guard",
+        "preflight",
+        "web_build",
+        "capacitor_sync",
+        "web_smoke",
+        "gradle_build",
+        "apk_sign",
+        "publish",
+        "registry_sync",
+        "ota_sync",
+        "unknown"
+      ]
+    },
+    "error_category": {
+      "type": "string",
+      "enum": [
+        "version_mismatch",
+        "missing_web_entry",
+        "mount_id_mismatch",
+        "protected_path_modified",
+        "forbidden_token",
+        "capacitor_sync_failed",
+        "missing_signing_secret",
+        "token_permission_insufficient",
+        "build_failed",
+        "sign_failed",
+        "publish_failed",
+        "schema_weakening_requested",
+        "version_code_downgrade_requested",
+        "unknown"
+      ]
+    },
+    "error_summary": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 1000
+    },
+    "excerpt": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Sanitized log excerpt, maximum 40 lines, no secrets."
+    },
+    "attempt_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "changed_files_summary": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_human_only": {
+      "type": "boolean",
+      "default": false
+    },
+    "human_only_reason": {
+      "type": "string",
+      "enum": [
+        "none",
+        "missing_secret_or_keystore",
+        "token_permission_insufficient",
+        "version_mismatch_requiring_human",
+        "schema_weakening_requested",
+        "version_code_downgrade_requested"
+      ]
+    },
+    "suggested_action": {
+      "type": "string",
+      "enum": [
+        "replan_tasks",
+        "fix_spec",
+        "block_for_human",
+        "no_action"
+      ]
+    }
+  }
+}
