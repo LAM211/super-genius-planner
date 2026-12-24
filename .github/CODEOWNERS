@@ -1,0 +1,10 @@
+# Default owner
+* @LAM211
+
+# Protected paths
+/.github/workflows/ @LAM211
+/scripts/ @LAM211
+/config/ @LAM211
+/schemas/ @LAM211
+/templates/ @LAM211
+/prompts/ @LAM211
