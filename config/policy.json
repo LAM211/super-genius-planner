@@ -97,7 +97,7 @@
         "tags": ["memo", "white_check_mark"]
       },
       "blocked": {
-        "title": "[Planner] Blocked — Human Decision Required",
+        "title": "[Planner] Blocked - Human Decision Required",
         "priority": "urgent",
         "tags": ["warning", "octagonal_sign"]
       },
