@@ -26,6 +26,34 @@ class ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(args[2]["Authorization"], "Bearer test-secret")
         self.assertEqual(args[3], 45)
 
+    def test_openrouter_free_router_uses_its_openai_compatible_endpoint(self):
+        cfg = {
+            "type": "openai_compatible",
+            "api_key_env": "OPENROUTER_API_KEY",
+            "model_env": "OPENROUTER_MODEL",
+            "default_model": "openrouter/free",
+            "base_url": "https://openrouter.ai/api/v1/chat/completions",
+        }
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-openrouter-secret"}, clear=True):
+            with patch("scripts.call_llm_pool._post_json", return_value={"choices": [{"message": {"content": "ok"}}]}) as post:
+                result = call_provider("openrouter-free", cfg, {"max_output_tokens": 64}, "system", "user")
+        self.assertEqual(result, "ok")
+        args = post.call_args.args
+        self.assertEqual(args[0], "https://openrouter.ai/api/v1/chat/completions")
+        self.assertEqual(args[1]["model"], "openrouter/free")
+        self.assertEqual(args[2]["Authorization"], "Bearer test-openrouter-secret")
+
+    def test_openrouter_is_disabled_and_not_in_any_default_fallback(self):
+        config = json.loads((Path(__file__).resolve().parents[1] / "config/providers.json").read_text(encoding="utf-8"))
+        provider = config["providers"]["openrouter-free"]
+        self.assertFalse(provider["enabled"])
+        self.assertEqual(provider["api_key_env"], "OPENROUTER_API_KEY")
+        self.assertEqual(provider["default_model"], "openrouter/free")
+        self.assertNotIn("openrouter-free", config["default_order"])
+        for stage in config["stages"].values():
+            self.assertNotIn("openrouter-free", stage.get("preferred_order", []))
+            self.assertNotIn("openrouter-free", stage.get("fallback_order", []))
+
     def test_missing_optional_provider_model_fails_closed(self):
         cfg = {"type": "openai_compatible", "api_key_env": "GROQ_API_KEY", "model_env": "GROQ_MODEL", "base_url": "https://example.invalid"}
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-secret"}, clear=False):
