@@ -3,7 +3,7 @@
 import argparse,json,os,re,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-PLAN_FILES=("REPORT.html","MASTER_PROMPT.md","TASKS.json","SPEC_DRAFT.md")
+PLAN_FILES=("REPORT.html","MASTER_PROMPT.md","AGENT_PROMPT.md","TASKS.json","SPEC_DRAFT.md")
 def run(cmd,cwd,check=True):return subprocess.run(cmd,cwd=str(cwd),check=check,text=True,capture_output=True)
 def main():
  p=argparse.ArgumentParser();p.add_argument("--target-repo",required=True);p.add_argument("--out-dir",required=True);p.add_argument("--issue-number",type=int,required=True);p.add_argument("--branch",default="");p.add_argument("--token-env",default="PLANNER_SUPER_TOKEN");p.add_argument("--github-output",default="");a=p.parse_args()
