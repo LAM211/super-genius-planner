@@ -25,14 +25,30 @@
     "max_retries_per_call": 0,
     "critic_only_for_complex_or_high_risk": true
   },
-  "allowed_prompt_section_modes": ["4", "7", "7+"],
+  "allowed_prompt_section_modes": [
+    "4",
+    "7",
+    "7+"
+  ],
   "default_section_mode": "auto",
   "outputs": {
     "target_dir_pattern": "docs/plans/plan-<issue_number>",
-    "files": ["REPORT.html", "MASTER_PROMPT.md", "AGENT_PROMPT.md", "TASKS.json", "SPEC_DRAFT.md"]
+    "files": [
+      "REPORT.html",
+      "MASTER_PROMPT.md",
+      "AGENT_PROMPT.md",
+      "TASKS.json",
+      "SPEC_DRAFT.md"
+    ]
   },
   "guardrails": {
-    "forbidden_paths": [".github/workflows/**", "scripts/**", "apps-registry.json", "*.keystore", "*.jks"],
+    "forbidden_paths": [
+      ".github/workflows/**",
+      "scripts/**",
+      "apps-registry.json",
+      "*.keystore",
+      "*.jks"
+    ],
     "forbidden_rules": [
       "Do not delete or weaken tests, lint, schema, or validators.",
       "Do not hardcode secrets.",
@@ -55,7 +71,10 @@
     "default_publication_enabled": false
   },
   "feedback_loop": {
-    "trigger_methods": ["issue_comment_label_replan", "repository_dispatch"],
+    "trigger_methods": [
+      "issue_comment_label_replan",
+      "repository_dispatch"
+    ],
     "payload_max_bytes": 16384,
     "excerpt_max_lines": 40,
     "max_replan_cycles": 3,
@@ -73,10 +92,36 @@
     "server_env": "NTFY_SERVER",
     "default_server": "",
     "events": {
-      "needs_info": {"title": "[Planner] Needs Info", "priority": "default", "tags": ["question"]},
-      "plan_ready": {"title": "[Planner] Plan Ready", "priority": "high", "tags": ["memo", "white_check_mark"]},
-      "blocked": {"title": "[Planner] Blocked - Human Decision Required", "priority": "urgent", "tags": ["warning", "octagonal_sign"]},
-      "replan_triggered": {"title": "[Planner] Replan Triggered", "priority": "high", "tags": ["repeat"]}
+      "needs_info": {
+        "title": "[Planner] Needs Info",
+        "priority": "default",
+        "tags": [
+          "question"
+        ]
+      },
+      "plan_ready": {
+        "title": "[Planner] Plan Ready",
+        "priority": "high",
+        "tags": [
+          "memo",
+          "white_check_mark"
+        ]
+      },
+      "blocked": {
+        "title": "[Planner] Blocked - Human Decision Required",
+        "priority": "urgent",
+        "tags": [
+          "warning",
+          "octagonal_sign"
+        ]
+      },
+      "replan_triggered": {
+        "title": "[Planner] Replan Triggered",
+        "priority": "high",
+        "tags": [
+          "repeat"
+        ]
+      }
     }
   },
   "labels": {
@@ -90,7 +135,9 @@
   },
   "trigger": {
     "owner_only": true,
-    "allowed_actors": ["LAM211"],
+    "allowed_actors": [
+      "LAM211"
+    ],
     "require_label": true
   }
 }
