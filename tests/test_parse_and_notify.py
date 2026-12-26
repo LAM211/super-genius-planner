@@ -2,7 +2,9 @@ import json
 import unittest
 from pathlib import Path
 
-from unittest.mock import patch\n\nfrom scripts.hub_notify import build_notification, notify
+from unittest.mock import patch
+
+from scripts.hub_notify import build_notification, notify
 from scripts.parse_issue import detect_secret_leak, parse_issue_body, validate_trigger
 
 ROOT = Path(__file__).resolve().parents[1]
