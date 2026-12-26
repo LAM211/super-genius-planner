@@ -50,16 +50,23 @@ jobs:
           d=json.load(open("/tmp/triage.json"))
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"\n")
           PY
-      - name: Stop on needs_info
+      - name: Ask Owner for missing information
         if: ${{ steps.needs_info.outputs.needs_info == 'true' }}
         run: |
-          echo "Clarification required; downstream publishing stopped."
-          exit 1
-      - run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
-      - run: python scripts/render_outputs.py --plan-json /tmp/plan.json --out-dir /tmp/plan-out --issue-number "$ISSUE_NUMBER" --target-repo "${{ steps.parse.outputs.target_repo }}"
-      - name: Compile generic coding-agent prompt
-        run: python -c "import json; from scripts.prompt_compiler import compile_prompt; from pathlib import Path; Path('/tmp/plan-out/AGENT_PROMPT.md').write_text(compile_prompt(json.load(open('/tmp/plan.json')), 'generic'), encoding='utf-8')"
+          python - <<'PY'
+          import json, os, subprocess
+          triage=json.load(open("/tmp/triage.json"))
+          questions=triage.get("questions",[])
+          body="### Planner needs more information\\n\\n"+"\\n".join("- "+str(q) for q in questions)+"\\n\\nPlease update this issue, then add the plan:request label."
+          subprocess.run(["gh","issue","comment",os.environ["ISSUE_NUMBER"],"--body",body],check=True)
+          subprocess.run(["gh","issue","edit",os.environ["ISSUE_NUMBER"],"--add-label","plan:needs-info"],check=False)
+          PY
+      - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
+      - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        run: python scripts/render_outputs.py --plan-json /tmp/plan.json --out-dir /tmp/plan-out --issue-number "$ISSUE_NUMBER" --target-repo "${{ steps.parse.outputs.target_repo }}"
       - name: Validate rendered task artifact
+        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
         run: |
           python - <<'PY'
           import json
@@ -67,6 +74,7 @@ jobs:
           validate_schema(json.load(open("/tmp/plan-out/TASKS.json")),"schemas/tasks.schema.json")
           PY
       - name: Publication disabled pending Owner target allowlist
+        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
         run: echo "Plan validated and rendered. External target publication is not enabled by default."
       - if: failure()
         run: python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
