@@ -32,8 +32,8 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 
 ## GitHub status notifications (ntfy)
 - Planner status notifications are sent directly by GitHub Actions; they do not call Gemini, Groq, NVIDIA, OpenRouter, or any other AI provider and consume no AI API tokens.
-- Configure `NTFY_TOPIC` as a GitHub Actions repository **secret**. Existing short topic names such as `Planner211` are supported; allowed characters are letters, digits, underscores, and hyphens (1–128 characters). Configure `NTFY_SERVER` as an optional GitHub Actions repository **variable**; if omitted, the workflow uses `https://ntfy.sh`.
-- No ntfy authentication token is used. The secret protects the topic value from routine workflow-log disclosure; it does **not** make a public ntfy.sh topic private or authenticated.
+- Configure `NTFY_TOPIC` as a GitHub Actions repository **secret**. Use a randomly generated, hard-to-guess 32–128 character identifier using only letters, digits, underscores, or hyphens. Configure `NTFY_SERVER` as an optional GitHub Actions repository **variable**; if omitted, the workflow uses `https://ntfy.sh`.
+- No ntfy authentication token is used. The secret protects the topic value from routine workflow-log disclosure; it does **not** make a public ntfy.sh topic private or authenticated. Keep the topic high-entropy because public topics can be guessed or discovered.
 - **Privacy warning:** anyone who knows or discovers a public topic may read messages and publish to it. Choose a hard-to-guess topic where possible and send only generic workflow status plus the GitHub Actions run link. Never include issue text, prompts, target repository details, provider errors, or credentials.
 - Notification delivery is best-effort: invalid configuration, network errors, or ntfy outages do not fail or block the Planner workflow. A notification is not proof that a plan was approved, published, or executed.
 - If `NTFY_TOPIC` is unset, the notification step safely skips ntfy delivery. No AI call is made either way.

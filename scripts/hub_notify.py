@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "config" / "policy.json"
-TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
 
 
 def load_policy(path: Path = DEFAULT_POLICY_PATH) -> dict:
@@ -76,7 +76,7 @@ def notify(event: str, workflow: str, run_url: str, environ=None) -> int:
         except Exception:
             valid_server = False
         if not TOPIC_RE.fullmatch(topic):
-            print("[Notify] ntfy topic must be 1-128 URL-safe characters (letters, digits, underscores, hyphens); skipped")
+            print("[Notify] ntfy topic must be a high-entropy 32-128 character identifier; skipped")
         elif not valid_server:
             print("[Notify] ntfy server must be a valid HTTPS URL; skipped")
         else:
