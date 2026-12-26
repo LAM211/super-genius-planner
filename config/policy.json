@@ -90,7 +90,7 @@
     "channel": "ntfy",
     "topic_env": "NTFY_TOPIC",
     "server_env": "NTFY_SERVER",
-    "default_server": "",
+    "default_server": "https://ntfy.sh",
     "events": {
       "needs_info": {
         "title": "[Planner] Needs Info",
@@ -122,7 +122,9 @@
           "repeat"
         ]
       }
-    }
+    },
+    "authentication": "none",
+    "privacy": "public_topic_status_only"
   },
   "labels": {
     "request": "plan:request",
