@@ -9,10 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      PLANNER_SUPER_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
-      GH_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
