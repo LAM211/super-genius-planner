@@ -14,8 +14,9 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 - Triage uses the configured low-cost model; plan generation uses the configured stronger model.
 - Critic runs only for complex/high-risk plans.
 - Calls, retries, input characters, output tokens, and runtime are bounded.
-- Model IDs and free quotas are configurable examples, not a live availability guarantee. Verify the provider catalogue and quota before enabling.
-- The configured Gemini stages are prompt targets only; no Claude/Codex/Cursor/Windsurf API integration is claimed. Agent-specific prompts are generated locally.
+- Gemini model IDs and free quotas are configurable examples, not a live availability guarantee. Verify the provider catalogue and quota before enabling.
+- Groq and NVIDIA use OpenAI-compatible chat-completion adapters. Their adapters are present but disabled by default; set `GROQ_API_KEY` + `GROQ_MODEL` or `NVIDIA_API_KEY` + `NVIDIA_MODEL`, verify access/quota, then explicitly enable and add them to a stage's `fallback_order`.
+- No unverified provider fallback is enabled. Agent-specific prompts are generated locally; no Claude/Codex/Cursor/Windsurf API integration is claimed.
 
 ## Setup
 1. Configure `GEMINI_API_KEY` as an Actions secret.
