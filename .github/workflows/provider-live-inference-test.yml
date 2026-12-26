@@ -1,0 +1,117 @@
+name: Provider live inference test
+
+on:
+  workflow_dispatch:
+    inputs:
+      groq_model:
+        description: "Groq chat model ID (must be available to this API key)"
+        required: true
+        type: string
+      nvidia_model:
+        description: "NVIDIA chat model ID (must be available to this API key)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send a minimal live prompt to Groq and NVIDIA
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_MODEL: ${{ inputs.groq_model }}
+          NVIDIA_MODEL: ${{ inputs.nvidia_model }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          providers = [
+              ("Groq", "GROQ_API_KEY", "GROQ_MODEL",
+               "https://api.groq.com/openai/v1/chat/completions"),
+              ("NVIDIA", "NVIDIA_API_KEY", "NVIDIA_MODEL",
+               "https://integrate.api.nvidia.com/v1/chat/completions"),
+          ]
+          expected = "LIVE_INFERENCE_OK"
+          failed = False
+
+          def safe_label(value):
+              if not isinstance(value, (str, int)):
+                  return None
+              return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or None
+
+          for name, key_env, model_env, endpoint in providers:
+              key = os.environ.get(key_env, "").strip()
+              model = os.environ.get(model_env, "").strip()
+              if not key:
+                  print(f"{name}: FAIL — secret is not configured")
+                  failed = True
+                  continue
+              if not model:
+                  print(f"{name}: FAIL — model ID input is empty")
+                  failed = True
+                  continue
+
+              payload = {
+                  "model": model,
+                  "messages": [
+                      {"role": "system", "content": "Follow the user's instruction exactly. Return only the requested text."},
+                      {"role": "user", "content": "Reply with exactly: LIVE_INFERENCE_OK"}
+                  ],
+                  "temperature": 0,
+                  "max_tokens": 32
+              }
+              request = urllib.request.Request(
+                  endpoint,
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={
+                      "Authorization": "Bearer " + key,
+                      "Content-Type": "application/json",
+                      "Accept": "application/json",
+                      "User-Agent": "super-genius-planner/1.0 (provider-live-inference-test)",
+                  },
+                  method="POST",
+              )
+              started = time.monotonic()
+              try:
+                  with urllib.request.urlopen(request, timeout=35) as response:
+                      data = json.loads(response.read().decode("utf-8"))
+                  elapsed = round((time.monotonic() - started) * 1000)
+                  choices = data.get("choices") if isinstance(data, dict) else None
+                  message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
+                  actual = message.get("content") if isinstance(message, dict) else None
+                  if isinstance(actual, str) and actual.strip() == expected:
+                      print(f"{name}: PASS — live inference succeeded; latency={elapsed}ms")
+                  else:
+                      print(f"{name}: FAIL — inference response did not match expected text; latency={elapsed}ms")
+                      failed = True
+              except urllib.error.HTTPError as error:
+                  detail = {}
+                  try:
+                      parsed = json.loads(error.read(8192).decode("utf-8", errors="replace"))
+                      if isinstance(parsed, dict):
+                          detail = parsed.get("error", parsed)
+                  except (ValueError, UnicodeError):
+                      pass
+                  error_type = safe_label(detail.get("type")) if isinstance(detail, dict) else None
+                  error_code = safe_label(detail.get("code")) if isinstance(detail, dict) else None
+                  suffix = f" (type={error_type or 'unknown'}, code={error_code or 'unknown'})" if error_type or error_code else ""
+                  print(f"{name}: FAIL — HTTP {error.code}{suffix}")
+                  failed = True
+              except Exception as error:
+                  print(f"{name}: FAIL — {type(error).__name__}")
+                  failed = True
+
+          if failed:
+              sys.exit(1)
+          PY
