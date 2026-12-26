@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import argparse,json
 from pathlib import Path
-from plan_validation import validate_schema
+try:
+    from .plan_validation import validate_schema
+except ImportError:
+    from plan_validation import validate_schema
 ROOT=Path(__file__).resolve().parents[1]
 def validate_payload(payload,policy):
  if not isinstance(payload,dict):return False,"payload_not_object"
