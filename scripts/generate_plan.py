@@ -60,7 +60,6 @@ def normalize_plan(plan: dict) -> dict:
             ):
                 if key in task:
                     task[key] = _as_list(task[key])
-    # also normalize top-level list fields if any
     for key in ("verification_checklist", "assumptions", "open_questions"):
         if key in plan:
             plan[key] = _as_list(plan[key])
