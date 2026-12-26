@@ -37,6 +37,8 @@ def validate_plan_semantics(plan):
     phases = plan.get("phases")
     if not isinstance(phases, list) or not phases:
         raise ValueError("Plan must contain at least one phase")
+    if len(phases) > 10:
+        raise ValueError("Plan exceeds 10 phases")
     ids, dependencies = set(), {}
     for phase in phases:
         if not isinstance(phase, dict):
@@ -59,6 +61,8 @@ def validate_plan_semantics(plan):
                     raise ValueError("Signing material paths are forbidden")
     if not ids:
         raise ValueError("Plan contains no tasks")
+    if len(ids) > 50:
+        raise ValueError("Plan exceeds 50 tasks")
     for tid, deps in dependencies.items():
         if len(deps) != len(set(deps)):
             raise ValueError("Duplicate dependencies in " + tid)
