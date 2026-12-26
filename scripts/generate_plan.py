@@ -31,7 +31,8 @@ def call_llm_json(task,system,user,provider,label,budget,attempts=1):
    prompt=user+"\nReturn one complete compact JSON object only. Do not add commentary."
 def main():
  p=argparse.ArgumentParser();p.add_argument("--issue-json",required=True);p.add_argument("--out-triage",required=True);p.add_argument("--out-plan",required=True);p.add_argument("--provider",default="auto");a=p.parse_args()
- budget=RunBudget()\n issue=json.loads(Path(a.issue_json).read_text(encoding="utf-8"));ctx=build_context(issue)
+ budget=RunBudget()
+ issue=json.loads(Path(a.issue_json).read_text(encoding="utf-8"));ctx=build_context(issue)
  triage=call_llm_json("triage",load_prompt("analyzer.md"),ctx,a.provider,"triage",budget)
  if triage.get("status") not in ("ready","needs_info"):raise ValueError("Invalid triage status")
  if triage.get("complexity") not in ("simple","standard","complex"):raise ValueError("Invalid triage complexity")
