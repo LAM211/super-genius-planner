@@ -8,7 +8,7 @@ name: Planner Run
 permissions: {contents: read, issues: write}
 concurrency:
   group: "planner-issue-${{ github.event.issue.number }}"
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   planner:
     if: ${{ github.event_name == 'issues' && github.event.issue.pull_request == null && contains(github.event.issue.labels.*.name, 'plan:request') }}
