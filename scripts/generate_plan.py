@@ -17,7 +17,7 @@ def strip_code_fence(text):
 def parse_json_output(text,label):
  try:return json.loads(strip_code_fence(text))
  except json.JSONDecodeError as e:raise ValueError(f"{label}: invalid JSON: {e}")
-def call_llm_json(task,system,user,provider,label,attempts=2):
+def call_llm_json(task,system,user,provider,label,attempts=1):
  prompt=user
  for attempt in range(attempts):
   raw=call_llm(task,system,prompt,provider); 
