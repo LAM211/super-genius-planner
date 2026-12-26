@@ -86,9 +86,9 @@ jobs:
           PY
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md
           gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:request" --add-label "plan:needs-info"
-      - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+      - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
-      - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+      - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: python scripts/render_outputs.py --plan-json /tmp/plan.json --out-dir /tmp/plan-out --issue-number "$ISSUE_NUMBER" --target-repo "${{ steps.parse.outputs.target_repo }}"
       - name: Validate rendered task artifact
         if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
@@ -99,7 +99,7 @@ jobs:
           validate_schema(json.load(open("/tmp/plan-out/TASKS.json")),"schemas/tasks.schema.json")
           PY
       - name: Preserve generated plan outputs
-        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: planner-plan-${{ github.event.issue.number }}-run-${{ github.run_id }}
@@ -107,7 +107,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Notify Owner that plan is ready
-        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: |
           cat > /tmp/plan-ready.md <<EOF
           ## Planner output is ready
