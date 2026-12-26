@@ -63,7 +63,10 @@ def notify(event: str, workflow: str, run_url: str, environ=None) -> int:
 
     topic = env.get("NTFY_TOPIC", "").strip()
     if topic:
-        server = env.get("NTFY_SERVER", "").strip() or policy.get("notifications", {}).get("default_server", "https://ntfy.sh")
+        server = env.get("NTFY_SERVER", "").strip() or policy.get("notifications", {}).get("default_server", "")
+        if not server:
+            print("[Notify] ntfy topic configured without a private server; skipped")
+            return 0
         headers = {"Priority": priority, "Title": title}
         if tags:
             headers["Tags"] = ",".join(tags)
