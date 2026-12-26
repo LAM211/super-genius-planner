@@ -33,6 +33,11 @@ def main():
  p=argparse.ArgumentParser();p.add_argument("--issue-json",required=True);p.add_argument("--out-triage",required=True);p.add_argument("--out-plan",required=True);p.add_argument("--provider",default="auto");a=p.parse_args()
  issue=json.loads(Path(a.issue_json).read_text(encoding="utf-8"));ctx=build_context(issue)
  triage=call_llm_json("triage",load_prompt("analyzer.md"),ctx,a.provider,"triage")
+ if triage.get("status") not in ("ready","needs_info"):raise ValueError("Invalid triage status")
+ if triage.get("complexity") not in ("simple","standard","complex"):raise ValueError("Invalid triage complexity")
+ if triage.get("section_mode") not in ("4","7","7+"):raise ValueError("Invalid triage section mode")
+ if not isinstance(triage.get("questions",[]),list) or len(triage.get("questions",[]))>5:raise ValueError("Invalid triage questions")
+ if not isinstance(triage.get("playbook_keys",[]),list):raise ValueError("Invalid triage playbook list")
  Path(a.out_triage).write_text(json.dumps(triage,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
  if triage.get("status")=="needs_info":return 0
  plan_user=ctx+"\nTRIAGE:\n"+json.dumps(triage,ensure_ascii=False,separators=(",",":"))
