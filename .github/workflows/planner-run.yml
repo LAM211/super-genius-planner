@@ -9,7 +9,7 @@ permissions: {contents: read, issues: write}
 concurrency: {group: planner-issue-${{ github.event.issue.number }}, cancel-in-progress: true}
 jobs:
   planner:
-    if: ${{ github.event.issue.pull_request == null }}
+    if: ${{ github.event_name == 'issues' && github.event.issue.pull_request == null && contains(github.event.issue.labels.*.name, 'plan:request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -81,3 +81,9 @@ jobs:
         run: echo "Plan validated and rendered. External target publication is not enabled by default."
       - if: failure()
         run: python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+  ignore_non_request_events:
+    if: ${{ github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'plan:request') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "No authorized plan:request event; no planner or AI calls executed."
