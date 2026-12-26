@@ -96,6 +96,12 @@ def build_tasks_json(plan: dict, issue_number: int, target_repo: str, now_iso: s
     tasks = []
     for ph in plan.get("phases", []):
         for t in ph.get("tasks", []):
+            ver = t.get("verification", [])
+            if isinstance(ver, str):
+                ver = [ver]
+            acc = t.get("acceptance_criteria", [])
+            if isinstance(acc, str):
+                acc = [acc]
             tasks.append({
                 "id": t.get("id", "T01"),
                 "phase": ph.get("id", "Phase"),
@@ -106,8 +112,8 @@ def build_tasks_json(plan: dict, issue_number: int, target_repo: str, now_iso: s
                 "goal": t.get("goal", ""),
                 "allowed_paths": t.get("allowed_paths", []),
                 "context_files": t.get("context_files", []),
-                "acceptance_criteria": t.get("acceptance_criteria", []),
-                "verification": t.get("verification", []),
+                "acceptance_criteria": acc,
+                "verification": ver,
                 "max_attempts": int(t.get("max_attempts", 3)),
                 "attempts": 0,
                 "notes": t.get("notes", ""),
@@ -172,7 +178,8 @@ def render_html_report(plan: dict, plan_id: str, target_repo: str, tasks: dict) 
             f"<td>{html.escape(str(wp.get('priority','')))}</td>"
             "</tr>"
         )
-        phase_rows = []
+
+    phase_rows = []
     for ph in plan.get("phases", []):
         for t in ph.get("tasks", []):
             _ver = t.get("verification", [])
@@ -187,7 +194,7 @@ def render_html_report(plan: dict, plan_id: str, target_repo: str, tasks: dict) 
                 f"<td>{html.escape(', '.join(_ver))}</td>"
                 "</tr>"
             )
-            )
+
     checklist = "".join(f"<li>{html.escape(str(x))}</li>" for x in plan.get("verification_checklist", []))
     assumptions = "".join(f"<li>{html.escape(str(x))}</li>" for x in plan.get("assumptions", []))
     open_q = "".join(f"<li>{html.escape(str(x))}</li>" for x in plan.get("open_questions", []))
