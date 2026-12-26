@@ -1,16 +1,146 @@
 {
-  "planner_name":"Super Genius Planner V2","version":"2.0.0","cost_mode":"zero_cost_preferred",
-  "visibility":"public",
-  "llm":{"provider_order":["gemini"],"stage_1_triage":"fast","stage_2_plan_json":"balanced","hybrid_critic":true,"llm_critic_only_if_complex_or_high_risk":true},
-  "limits":{"max_questions":5,"max_replan_cycles":3,"max_attempts_per_task":2,"cooldown_minutes":10,"same_error_detection":true,"cancel_in_progress_on_new_event":true},
-  "budgets":{"max_calls_per_run":3,"max_calls_per_day":50,"max_input_chars_per_call":16000,"max_output_tokens_per_call":6000,"max_total_output_tokens_per_run":9000,"max_retries_per_call":1,"critic_only_for_complex_or_high_risk":true},
-  "allowed_prompt_section_modes":["4","7","7+"],"default_section_mode":"auto",
-  "outputs":{"target_dir_pattern":"docs/plans/plan-<issue_number>","files":["REPORT.html","MASTER_PROMPT.md","TASKS.json","SPEC_DRAFT.md"]},
-  "guardrails":{"forbidden_paths":[".github/workflows/**","scripts/**","apps-registry.json","*.keystore","*.jks"],"forbidden_rules":["Do not delete or weaken tests, lint, schema, or validators.","Do not hardcode secrets.","Ask before guessing missing requirements.","Do not bypass phase gates.","Do not downgrade versionCode.","Do not weaken preflight or diff guard.","Do not merge, deploy, publish, or alter credentials without explicit Owner approval."]},
-  "auto_merge":{"docs_and_plan_only":false,"code_pr_requires_hub_guardrails_pass":true,"block_auto_merge_on_protected_paths":true,"block_auto_merge_on_high_risk":true},
-  "target_repositories":{"allowed":[],"require_exact_owner_repo":true,"default_publication_enabled":false},
-  "feedback_loop":{"trigger_methods":["issue_comment_label_replan","repository_dispatch"],"payload_max_bytes":16384,"excerpt_max_lines":40,"max_replan_cycles":3,"human_only_reasons":["missing_secret_or_keystore","token_permission_insufficient","version_mismatch_requiring_human","schema_weakening_requested","version_code_downgrade_requested"]},
-  "notifications":{"channel":"ntfy","topic_env":"NTFY_TOPIC","server_env":"NTFY_SERVER","default_server":"","events":{"needs_info":{"title":"[Planner] Needs Info","priority":"default","tags":["question"]},"plan_ready":{"title":"[Planner] Plan Ready","priority":"high","tags":["memo","white_check_mark"]},"blocked":{"title":"[Planner] Blocked - Human Decision Required","priority":"urgent","tags":["warning","octagonal_sign"]},"replan_triggered":{"title":"[Planner] Replan Triggered","priority":"high","tags":["repeat"]}}},
-  "labels":{"request":"plan:request","in_progress":"plan:in-progress","needs_info":"plan:needs-info","ready":"plan:ready","replan":"plan:replan","blocked":"plan:blocked","approved":"plan:approved"},
-  "trigger":{"owner_only":true,"allowed_actors":["LAM211"],"require_label":true}
+  "planner_name": "Super Genius Planner V2",
+  "version": "2.0.0",
+  "cost_mode": "zero_cost_preferred",
+  "visibility": "public",
+  "llm": {
+    "provider_order": [
+      "gemini"
+    ],
+    "stage_1_triage": "fast",
+    "stage_2_plan_json": "balanced",
+    "hybrid_critic": true,
+    "llm_critic_only_if_complex_or_high_risk": true
+  },
+  "limits": {
+    "max_questions": 5,
+    "max_replan_cycles": 3,
+    "max_attempts_per_task": 2,
+    "cooldown_minutes": 10,
+    "same_error_detection": true,
+    "cancel_in_progress_on_new_event": true
+  },
+  "budgets": {
+    "max_calls_per_run": 3,
+    "max_input_chars_per_call": 16000,
+    "max_output_tokens_per_call": 6000,
+    "max_total_output_tokens_per_run": 9000,
+    "max_retries_per_call": 1,
+    "critic_only_for_complex_or_high_risk": true
+  },
+  "allowed_prompt_section_modes": [
+    "4",
+    "7",
+    "7+"
+  ],
+  "default_section_mode": "auto",
+  "outputs": {
+    "target_dir_pattern": "docs/plans/plan-<issue_number>",
+    "files": [
+      "REPORT.html",
+      "MASTER_PROMPT.md",
+      "AGENT_PROMPT.md",
+      "TASKS.json",
+      "SPEC_DRAFT.md"
+    ]
+  },
+  "guardrails": {
+    "forbidden_paths": [
+      ".github/workflows/**",
+      "scripts/**",
+      "apps-registry.json",
+      "*.keystore",
+      "*.jks"
+    ],
+    "forbidden_rules": [
+      "Do not delete or weaken tests, lint, schema, or validators.",
+      "Do not hardcode secrets.",
+      "Ask before guessing missing requirements.",
+      "Do not bypass phase gates.",
+      "Do not downgrade versionCode.",
+      "Do not weaken preflight or diff guard.",
+      "Do not merge, deploy, publish, or alter credentials without explicit Owner approval."
+    ]
+  },
+  "auto_merge": {
+    "docs_and_plan_only": false,
+    "code_pr_requires_hub_guardrails_pass": true,
+    "block_auto_merge_on_protected_paths": true,
+    "block_auto_merge_on_high_risk": true
+  },
+  "target_repositories": {
+    "allowed": [],
+    "require_exact_owner_repo": true,
+    "default_publication_enabled": false
+  },
+  "feedback_loop": {
+    "trigger_methods": [
+      "issue_comment_label_replan",
+      "repository_dispatch"
+    ],
+    "payload_max_bytes": 16384,
+    "excerpt_max_lines": 40,
+    "max_replan_cycles": 3,
+    "human_only_reasons": [
+      "missing_secret_or_keystore",
+      "token_permission_insufficient",
+      "version_mismatch_requiring_human",
+      "schema_weakening_requested",
+      "version_code_downgrade_requested"
+    ]
+  },
+  "notifications": {
+    "channel": "ntfy",
+    "topic_env": "NTFY_TOPIC",
+    "server_env": "NTFY_SERVER",
+    "default_server": "",
+    "events": {
+      "needs_info": {
+        "title": "[Planner] Needs Info",
+        "priority": "default",
+        "tags": [
+          "question"
+        ]
+      },
+      "plan_ready": {
+        "title": "[Planner] Plan Ready",
+        "priority": "high",
+        "tags": [
+          "memo",
+          "white_check_mark"
+        ]
+      },
+      "blocked": {
+        "title": "[Planner] Blocked - Human Decision Required",
+        "priority": "urgent",
+        "tags": [
+          "warning",
+          "octagonal_sign"
+        ]
+      },
+      "replan_triggered": {
+        "title": "[Planner] Replan Triggered",
+        "priority": "high",
+        "tags": [
+          "repeat"
+        ]
+      }
+    }
+  },
+  "labels": {
+    "request": "plan:request",
+    "in_progress": "plan:in-progress",
+    "needs_info": "plan:needs-info",
+    "ready": "plan:ready",
+    "replan": "plan:replan",
+    "blocked": "plan:blocked",
+    "approved": "plan:approved"
+  },
+  "trigger": {
+    "owner_only": true,
+    "allowed_actors": [
+      "LAM211"
+    ],
+    "require_label": true
+  }
 }
