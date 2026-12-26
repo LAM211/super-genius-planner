@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Disabled-by-default publisher. Requires exact Owner allowlist and preserves unrelated files."""
-import argparse,json,os,re,subprocess,sys
+import argparse,base64,json,os,re,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 PLAN_FILES=("REPORT.html","MASTER_PROMPT.md","AGENT_PROMPT.md","TASKS.json","SPEC_DRAFT.md")
@@ -16,11 +16,12 @@ def main():
  token=os.getenv(a.token_env,"").strip()
  if not token:return 1
  out=Path(a.out_dir);files=[f for f in PLAN_FILES if (out/f).is_file()]
- if len(files)!=len(PLAN_FILES):print("[Publish] Blocked: expected four generated artifacts.",file=sys.stderr);return 1
+ if len(files)!=len(PLAN_FILES):print("[Publish] Blocked: expected five generated artifacts.",file=sys.stderr);return 1
  work=Path("/tmp")/("sgp-target-"+str(a.issue_number))
  if work.exists():return 1
- url=f"https://x-access-token:{token}@github.com/{a.target_repo}.git"
- clone=run(["git","clone","--depth","1",url,str(work)],Path("/tmp"),False)
+ url=f"https://github.com/{a.target_repo}.git"
+ auth=base64.b64encode(("x-access-token:"+token).encode()).decode()
+ clone=run(["git","-c","http.extraheader=AUTHORIZATION: basic "+auth,"clone","--depth","1",url,str(work)],Path("/tmp"),False)
  if clone.returncode:return 1
  rel=Path("docs")/"plans"/f"plan-{a.issue_number}";dest=work/rel;dest.mkdir(parents=True,exist_ok=True)
  for f in files:(dest/f).write_bytes((out/f).read_bytes())
