@@ -66,12 +66,12 @@ def notify(event: str, workflow: str, run_url: str, environ=None) -> int:
         server = env.get("NTFY_SERVER", "").strip() or policy.get("notifications", {}).get("default_server", "")
         if not server:
             print("[Notify] ntfy topic configured without a private server; skipped")
-            return 0
-        headers = {"Priority": priority, "Title": title}
-        if tags:
-            headers["Tags"] = ",".join(tags)
-        _post_text(f"{server.rstrip('/')}/{topic}", message, headers=headers)
-        sent = True
+        else:
+            headers = {"Priority": priority, "Title": title}
+            if tags:
+                headers["Tags"] = ",".join(tags)
+            _post_text(f"{server.rstrip('/')}/{topic}", message, headers=headers)
+            sent = True
 
     webhook = env.get("DISCORD_WEBHOOK_URL", "").strip()
     if webhook:
