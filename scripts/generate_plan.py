@@ -4,6 +4,7 @@ from pathlib import Path
 from call_llm_pool import call_llm
 from context_builder import build_context
 from plan_validation import validate_plan
+from run_playbooks import deterministic_checks
 
 ROOT=Path(__file__).resolve().parents[1];PROMPTS=ROOT/"prompts"
 def load_prompt(name):return (PROMPTS/name).read_text(encoding="utf-8")
@@ -37,6 +38,10 @@ def main():
  plan_user=ctx+"\nTRIAGE:\n"+json.dumps(triage,ensure_ascii=False,separators=(",",":"))
  plan=call_llm_json("plan_json",load_prompt("prompt-maker.md"),plan_user,a.provider,"plan")
  validate_plan(plan)
+ deterministic_issues=deterministic_checks(plan)
+ if deterministic_issues:raise ValueError("Deterministic playbook gate failed: "+json.dumps(deterministic_issues,ensure_ascii=False))
+ missing=[k for k in triage.get("playbook_keys",[]) if not (ROOT/"playbooks"/(k+".md")).is_file()]
+ if missing:raise ValueError("Required playbooks missing: "+", ".join(missing))
  if triage.get("complexity")=="complex" or plan.get("risk_level")=="high":
   critic=call_llm_json("critic",load_prompt("weak-point-critic.md"),json.dumps(plan,ensure_ascii=False,separators=(",",":")),a.provider,"critic",attempts=1)
   plan.setdefault("weak_points",[]).extend(critic.get("additional_weak_points",[]))
