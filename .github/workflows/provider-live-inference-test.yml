@@ -4,12 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       groq_model:
-        description: "Groq chat model ID (must be available to this API key)"
-        required: true
+        description: "Optional Groq model ID override; leave blank to auto-discover"
+        required: false
+        default: ""
         type: string
       nvidia_model:
-        description: "NVIDIA chat model ID (must be available to this API key)"
-        required: true
+        description: "Optional NVIDIA model ID override; leave blank to auto-discover"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -18,9 +20,9 @@ permissions:
 jobs:
   live-inference:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Send a minimal live prompt to Groq and NVIDIA
+      - name: Auto-discover and test Groq and NVIDIA chat models
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -36,32 +38,61 @@ jobs:
           import urllib.error
           import urllib.request
 
-          providers = [
+          PROVIDERS = [
               ("Groq", "GROQ_API_KEY", "GROQ_MODEL",
+               "https://api.groq.com/openai/v1/models",
                "https://api.groq.com/openai/v1/chat/completions"),
               ("NVIDIA", "NVIDIA_API_KEY", "NVIDIA_MODEL",
+               "https://integrate.api.nvidia.com/v1/models",
                "https://integrate.api.nvidia.com/v1/chat/completions"),
           ]
-          expected = "LIVE_INFERENCE_OK"
+          EXPECTED = "LIVE_INFERENCE_OK"
+          HEADERS_BASE = {
+              "Accept": "application/json",
+              "User-Agent": "super-genius-planner/1.1 (provider-live-inference-test)",
+          }
           failed = False
 
           def safe_label(value):
               if not isinstance(value, (str, int)):
-                  return None
-              return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or None
+                  return "unknown"
+              return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or "unknown"
 
-          for name, key_env, model_env, endpoint in providers:
-              key = os.environ.get(key_env, "").strip()
-              model = os.environ.get(model_env, "").strip()
-              if not key:
-                  print(f"{name}: FAIL — secret is not configured")
-                  failed = True
-                  continue
-              if not model:
-                  print(f"{name}: FAIL — model ID input is empty")
-                  failed = True
-                  continue
+          def request_json(url, key, payload=None):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              headers = dict(HEADERS_BASE)
+              headers["Authorization"] = "Bearer " + key
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              request = urllib.request.Request(
+                  url, data=data, headers=headers,
+                  method="POST" if data is not None else "GET"
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.loads(response.read().decode("utf-8"))
 
+          def discover_candidates(models_payload):
+              entries = models_payload.get("data", []) if isinstance(models_payload, dict) else []
+              excluded = ("embed", "whisper", "tts", "speech", "audio", "transcribe",
+                          "rerank", "moderation", "guard", "safety", "image", "vision")
+              preferred = ("instruct", "chat", "versatile", "gpt", "llama",
+                           "qwen", "deepseek", "nemotron", "mixtral")
+              ids = []
+              for item in entries:
+                  model_id = item.get("id") if isinstance(item, dict) else None
+                  if not isinstance(model_id, str) or not model_id.strip():
+                      continue
+                  lowered = model_id.lower()
+                  if any(word in lowered for word in excluded):
+                      continue
+                  if any(word in lowered for word in preferred):
+                      ids.append(model_id)
+              return sorted(set(ids), key=lambda value: (
+                  0 if any(word in value.lower() for word in ("instruct", "chat", "versatile")) else 1,
+                  value.lower()
+              ))[:5]
+
+          def test_model(endpoint, key, model):
               payload = {
                   "model": model,
                   "messages": [
@@ -71,30 +102,16 @@ jobs:
                   "temperature": 0,
                   "max_tokens": 32
               }
-              request = urllib.request.Request(
-                  endpoint,
-                  data=json.dumps(payload).encode("utf-8"),
-                  headers={
-                      "Authorization": "Bearer " + key,
-                      "Content-Type": "application/json",
-                      "Accept": "application/json",
-                      "User-Agent": "super-genius-planner/1.0 (provider-live-inference-test)",
-                  },
-                  method="POST",
-              )
               started = time.monotonic()
               try:
-                  with urllib.request.urlopen(request, timeout=35) as response:
-                      data = json.loads(response.read().decode("utf-8"))
+                  data = request_json(endpoint, key, payload)
                   elapsed = round((time.monotonic() - started) * 1000)
                   choices = data.get("choices") if isinstance(data, dict) else None
                   message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
                   actual = message.get("content") if isinstance(message, dict) else None
-                  if isinstance(actual, str) and actual.strip() == expected:
-                      print(f"{name}: PASS — live inference succeeded; latency={elapsed}ms")
-                  else:
-                      print(f"{name}: FAIL — inference response did not match expected text; latency={elapsed}ms")
-                      failed = True
+                  if isinstance(actual, str) and actual.strip() == EXPECTED:
+                      return True, elapsed, "ok"
+                  return False, elapsed, "response_mismatch"
               except urllib.error.HTTPError as error:
                   detail = {}
                   try:
@@ -103,13 +120,47 @@ jobs:
                           detail = parsed.get("error", parsed)
                   except (ValueError, UnicodeError):
                       pass
-                  error_type = safe_label(detail.get("type")) if isinstance(detail, dict) else None
-                  error_code = safe_label(detail.get("code")) if isinstance(detail, dict) else None
-                  suffix = f" (type={error_type or 'unknown'}, code={error_code or 'unknown'})" if error_type or error_code else ""
-                  print(f"{name}: FAIL — HTTP {error.code}{suffix}")
-                  failed = True
+                  code = safe_label(detail.get("code")) if isinstance(detail, dict) else "unknown"
+                  return False, round((time.monotonic() - started) * 1000), f"http_{error.code}_{code}"
               except Exception as error:
-                  print(f"{name}: FAIL — {type(error).__name__}")
+                  return False, round((time.monotonic() - started) * 1000), type(error).__name__
+
+          for name, key_env, model_env, models_url, chat_url in PROVIDERS:
+              key = os.environ.get(key_env, "").strip()
+              override = os.environ.get(model_env, "").strip()
+              if not key:
+                  print(f"{name}: FAIL — API secret is not configured")
+                  failed = True
+                  continue
+              if override:
+                  candidates = [override]
+                  print(f"{name}: using the supplied model override")
+              else:
+                  try:
+                      models = request_json(models_url, key)
+                      candidates = discover_candidates(models)
+                      print(f"{name}: discovered {len(candidates)} likely chat model candidates")
+                  except Exception as error:
+                      print(f"{name}: FAIL — model discovery failed ({type(error).__name__})")
+                      failed = True
+                      continue
+              if not candidates:
+                  print(f"{name}: FAIL — no likely chat models found in the account model list")
+                  failed = True
+                  continue
+
+              passed = False
+              errors = []
+              for model in candidates:
+                  ok, elapsed, result = test_model(chat_url, key, model)
+                  if ok:
+                      print(f"{name}: PASS — live inference succeeded; model={safe_label(model)}; latency={elapsed}ms")
+                      passed = True
+                      break
+                  errors.append(result)
+                  print(f"{name}: candidate unavailable — model={safe_label(model)}; result={result}")
+              if not passed:
+                  print(f"{name}: FAIL — no tested candidate completed the live prompt")
                   failed = True
 
           if failed:
