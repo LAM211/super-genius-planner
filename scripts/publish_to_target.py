@@ -44,7 +44,20 @@ def main():
 
     git(work, "config", "user.name", "Super Genius Planner Bot")
     git(work, "config", "user.email", "planner-bot@users.noreply.github.com")
-    git(work, "checkout", "-b", branch)
+
+    # --- FIX: check remote branch and reuse it ---
+    remote_branch = git(
+        work, "ls-remote", "--heads", "origin", branch, check=False
+    ).stdout.strip()
+
+    if remote_branch:
+        # remote branch exists -> fetch and checkout it
+        git(work, "fetch", "origin", branch)
+        git(work, "checkout", "-B", branch, "FETCH_HEAD")
+    else:
+        # remote branch does not exist -> create new local branch from main
+        git(work, "checkout", "-b", branch)
+    # -------------------------------------------
 
     dest = work / "docs" / "plans" / f"plan-{args.issue_number}"
     dest.mkdir(parents=True, exist_ok=True)
@@ -60,10 +73,13 @@ def main():
         return 0
 
     git(work, "commit", "-m", f"docs(plan): add plan-{args.issue_number} outputs")
-    push = git(work, "push", "origin", branch, check=False)
+
+    # --- FIX: push with --force-with-lease after fetch ---
+    push = git(work, "push", "--force-with-lease", "origin", branch, check=False)
     if push.returncode != 0:
         print(f"[Publish] ERROR push failed: {push.stderr}", file=sys.stderr)
         return 1
+    # ----------------------------------------------------
 
     outputs = {
         "branch": branch,
