@@ -111,7 +111,7 @@ class PlannerPipelineTests(unittest.TestCase):
             "open_questions": [],
             "risk_level": "medium"
         }
-        result, triage_out, plan_out, llm, root = self._run(
+        result, triage_out, plan_out, llm, root, tmp = self._run(
             ready_triage("complex"), valid_plan("high"), critic
         )
         self.assertEqual(result, 0)
