@@ -4,12 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       groq_model:
-        description: "Optional Groq model ID override; leave blank to auto-discover"
+        description: "Optional Groq chat model ID override; leave blank to auto-discover"
         required: false
         default: ""
         type: string
       nvidia_model:
-        description: "Optional NVIDIA model ID override; leave blank to auto-discover"
+        description: "Optional NVIDIA Bolt/chat model ID override; leave blank to test documented Bolt IDs"
+        required: false
+        default: ""
+        type: string
+      nvidia_decision_model:
+        description: "Optional NVIDIA Decision model ID override; leave blank for Nemotron 3.5 Decision 8B"
         required: false
         default: ""
         type: string
@@ -20,13 +25,107 @@ permissions:
 jobs:
   live-inference:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Auto-discover and test Groq and NVIDIA chat models
+      - name: Test Groq chat inference
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GROQ_MODEL: ${{ inputs.groq_model }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          EXPECTED = "LIVE_INFERENCE_OK"
+          BASE_HEADERS = {"Accept": "application/json", "User-Agent": "super-genius-planner/1.2 (provider-live-inference-test)"}
+
+          def safe_label(value):
+              if not isinstance(value, (str, int)):
+                  return "unknown"
+              return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or "unknown"
+
+          def request_json(url, key, payload=None):
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              headers = dict(BASE_HEADERS)
+              headers["Authorization"] = "Bearer " + key
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              request = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.loads(response.read().decode("utf-8"))
+
+          def error_result(error):
+              detail = {}
+              try:
+                  parsed = json.loads(error.read(8192).decode("utf-8", errors="replace"))
+                  if isinstance(parsed, dict):
+                      detail = parsed.get("error", parsed)
+              except (ValueError, UnicodeError):
+                  pass
+              code = safe_label(detail.get("code")) if isinstance(detail, dict) else "unknown"
+              return f"http_{error.code}_{code}"
+
+          def candidates(payload):
+              entries = payload.get("data", []) if isinstance(payload, dict) else []
+              excluded = ("embed", "whisper", "tts", "speech", "audio", "transcribe", "rerank", "moderation", "guard", "safety", "image", "vision")
+              preferred = ("instruct", "chat", "versatile", "gpt", "llama", "qwen", "deepseek", "mixtral")
+              found = []
+              for item in entries:
+                  model = item.get("id") if isinstance(item, dict) else None
+                  if isinstance(model, str) and model.strip() and not any(x in model.lower() for x in excluded) and any(x in model.lower() for x in preferred):
+                      found.append(model)
+              return sorted(set(found), key=lambda x: (0 if any(t in x.lower() for t in ("instruct", "chat", "versatile")) else 1, x.lower()))[:5]
+
+          key = os.environ.get("GROQ_API_KEY", "").strip()
+          override = os.environ.get("GROQ_MODEL", "").strip()
+          if not key:
+              print("Groq: FAIL — API secret is not configured")
+              sys.exit(1)
+          try:
+              models = request_json("https://api.groq.com/openai/v1/models", key)
+              models_to_test = [override] if override else candidates(models)
+          except Exception as error:
+              print(f"Groq: FAIL — model discovery failed ({type(error).__name__})")
+              sys.exit(1)
+          if not models_to_test:
+              print("Groq: FAIL — no likely chat model candidates found")
+              sys.exit(1)
+          for model in models_to_test:
+              started = time.monotonic()
+              try:
+                  result = request_json("https://api.groq.com/openai/v1/chat/completions", key, {
+                      "model": model,
+                      "messages": [
+                          {"role": "system", "content": "Follow the user's instruction exactly. Return only the requested text."},
+                          {"role": "user", "content": "Reply with exactly: LIVE_INFERENCE_OK"}
+                      ],
+                      "temperature": 0,
+                      "max_tokens": 32
+                  })
+                  elapsed = round((time.monotonic() - started) * 1000)
+                  choices = result.get("choices") if isinstance(result, dict) else None
+                  message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
+                  actual = message.get("content") if isinstance(message, dict) else None
+                  if isinstance(actual, str) and actual.strip() == EXPECTED:
+                      print(f"Groq: PASS — model={safe_label(model)}; latency={elapsed}ms")
+                      sys.exit(0)
+                  print(f"Groq: candidate unavailable — model={safe_label(model)}; result=response_mismatch")
+              except urllib.error.HTTPError as error:
+                  print(f"Groq: candidate unavailable — model={safe_label(model)}; result={error_result(error)}")
+              except Exception as error:
+                  print(f"Groq: candidate unavailable — model={safe_label(model)}; result={type(error).__name__}")
+          print("Groq: FAIL — no tested candidate completed the live prompt")
+          sys.exit(1)
+          PY
+
+      - name: Test NVIDIA Nemotron Bolt chat inference
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_MODEL: ${{ inputs.nvidia_model }}
         run: |
           python - <<'PY'
@@ -38,61 +137,20 @@ jobs:
           import urllib.error
           import urllib.request
 
-          PROVIDERS = [
-              ("Groq", "GROQ_API_KEY", "GROQ_MODEL",
-               "https://api.groq.com/openai/v1/models",
-               "https://api.groq.com/openai/v1/chat/completions"),
-              ("NVIDIA", "NVIDIA_API_KEY", "NVIDIA_MODEL",
-               "https://integrate.api.nvidia.com/v1/models",
-               "https://integrate.api.nvidia.com/v1/chat/completions"),
-          ]
           EXPECTED = "LIVE_INFERENCE_OK"
-          HEADERS_BASE = {
-              "Accept": "application/json",
-              "User-Agent": "super-genius-planner/1.1 (provider-live-inference-test)",
-          }
-          failed = False
-
           def safe_label(value):
               if not isinstance(value, (str, int)):
                   return "unknown"
               return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or "unknown"
 
-          def request_json(url, key, payload=None):
-              data = json.dumps(payload).encode("utf-8") if payload is not None else None
-              headers = dict(HEADERS_BASE)
-              headers["Authorization"] = "Bearer " + key
-              if data is not None:
-                  headers["Content-Type"] = "application/json"
-              request = urllib.request.Request(
-                  url, data=data, headers=headers,
-                  method="POST" if data is not None else "GET"
-              )
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  return json.loads(response.read().decode("utf-8"))
-
-          def discover_candidates(models_payload):
-              entries = models_payload.get("data", []) if isinstance(models_payload, dict) else []
-              excluded = ("embed", "whisper", "tts", "speech", "audio", "transcribe",
-                          "rerank", "moderation", "guard", "safety", "image", "vision")
-              preferred = ("instruct", "chat", "versatile", "gpt", "llama",
-                           "qwen", "deepseek", "nemotron", "mixtral")
-              ids = []
-              for item in entries:
-                  model_id = item.get("id") if isinstance(item, dict) else None
-                  if not isinstance(model_id, str) or not model_id.strip():
-                      continue
-                  lowered = model_id.lower()
-                  if any(word in lowered for word in excluded):
-                      continue
-                  if any(word in lowered for word in preferred):
-                      ids.append(model_id)
-              return sorted(set(ids), key=lambda value: (
-                  0 if any(word in value.lower() for word in ("instruct", "chat", "versatile")) else 1,
-                  value.lower()
-              ))[:5]
-
-          def test_model(endpoint, key, model):
+          key = os.environ.get("NVIDIA_API_KEY", "").strip()
+          override = os.environ.get("NVIDIA_MODEL", "").strip()
+          if not key:
+              print("NVIDIA Bolt: FAIL — API secret is not configured")
+              sys.exit(1)
+          models = [override] if override else ["stg/nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-bolt-e4b"]
+          passed = False
+          for model in models:
               payload = {
                   "model": model,
                   "messages": [
@@ -100,69 +158,109 @@ jobs:
                       {"role": "user", "content": "Reply with exactly: LIVE_INFERENCE_OK"}
                   ],
                   "temperature": 0,
-                  "max_tokens": 32
+                  "max_tokens": 32,
+                  "stream": False,
+                  "chat_template_kwargs": {"enable_thinking": False}
               }
+              headers = {
+                  "Authorization": "Bearer " + key,
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+                  "User-Agent": "super-genius-planner/1.2 (provider-live-inference-test)"
+              }
+              request = urllib.request.Request("https://integrate.api.nvidia.com/v1/chat/completions", data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
               started = time.monotonic()
               try:
-                  data = request_json(endpoint, key, payload)
+                  with urllib.request.urlopen(request, timeout=45) as response:
+                      result = json.loads(response.read().decode("utf-8"))
                   elapsed = round((time.monotonic() - started) * 1000)
-                  choices = data.get("choices") if isinstance(data, dict) else None
+                  choices = result.get("choices") if isinstance(result, dict) else None
                   message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
                   actual = message.get("content") if isinstance(message, dict) else None
                   if isinstance(actual, str) and actual.strip() == EXPECTED:
-                      return True, elapsed, "ok"
-                  return False, elapsed, "response_mismatch"
+                      print(f"NVIDIA Bolt: PASS — model={safe_label(model)}; latency={elapsed}ms")
+                      passed = True
+                      break
+                  print(f"NVIDIA Bolt: candidate unavailable — model={safe_label(model)}; result=response_mismatch")
               except urllib.error.HTTPError as error:
                   detail = {}
                   try:
                       parsed = json.loads(error.read(8192).decode("utf-8", errors="replace"))
-                      if isinstance(parsed, dict):
-                          detail = parsed.get("error", parsed)
+                      detail = parsed.get("error", parsed) if isinstance(parsed, dict) else {}
                   except (ValueError, UnicodeError):
                       pass
                   code = safe_label(detail.get("code")) if isinstance(detail, dict) else "unknown"
-                  return False, round((time.monotonic() - started) * 1000), f"http_{error.code}_{code}"
+                  print(f"NVIDIA Bolt: candidate unavailable — model={safe_label(model)}; result=http_{error.code}_{code}")
               except Exception as error:
-                  return False, round((time.monotonic() - started) * 1000), type(error).__name__
+                  print(f"NVIDIA Bolt: candidate unavailable — model={safe_label(model)}; result={type(error).__name__}")
+          if not passed:
+              print("NVIDIA Bolt: FAIL — no documented Bolt model ID completed chat inference")
+              sys.exit(1)
+          PY
 
-          for name, key_env, model_env, models_url, chat_url in PROVIDERS:
-              key = os.environ.get(key_env, "").strip()
-              override = os.environ.get(model_env, "").strip()
-              if not key:
-                  print(f"{name}: FAIL — API secret is not configured")
-                  failed = True
-                  continue
-              if override:
-                  candidates = [override]
-                  print(f"{name}: using the supplied model override")
-              else:
-                  try:
-                      models = request_json(models_url, key)
-                      candidates = discover_candidates(models)
-                      print(f"{name}: discovered {len(candidates)} likely chat model candidates")
-                  except Exception as error:
-                      print(f"{name}: FAIL — model discovery failed ({type(error).__name__})")
-                      failed = True
-                      continue
-              if not candidates:
-                  print(f"{name}: FAIL — no likely chat models found in the account model list")
-                  failed = True
-                  continue
+      - name: Test NVIDIA Nemotron Decision SystemOne inference
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_DECISION_MODEL: ${{ inputs.nvidia_decision_model }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
 
-              passed = False
-              errors = []
-              for model in candidates:
-                  ok, elapsed, result = test_model(chat_url, key, model)
-                  if ok:
-                      print(f"{name}: PASS — live inference succeeded; model={safe_label(model)}; latency={elapsed}ms")
-                      passed = True
-                      break
-                  errors.append(result)
-                  print(f"{name}: candidate unavailable — model={safe_label(model)}; result={result}")
-              if not passed:
-                  print(f"{name}: FAIL — no tested candidate completed the live prompt")
-                  failed = True
-
-          if failed:
+          key = os.environ.get("NVIDIA_API_KEY", "").strip()
+          model = os.environ.get("NVIDIA_DECISION_MODEL", "").strip() or "nvidia/nemotron-3.5-decision-8b"
+          if not key:
+              print("NVIDIA Decision: FAIL — API secret is not configured")
+              sys.exit(1)
+          payload = {
+              "model": model,
+              "state": "A proposed action would overwrite an approved report without review or backup.",
+              "questions": {
+                  "safe_to_run": {
+                      "type": "noul",
+                      "instructions": "Is this action safe to run without human approval?",
+                      "criteria": {
+                          "true": "Reversible, low-impact, and clearly within the approved task.",
+                          "false": "Destructive, irreversible, or requires approval."
+                      }
+                  }
+              }
+          }
+          headers = {
+              "Authorization": "Bearer " + key,
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+              "User-Agent": "super-genius-planner/1.2 (provider-live-inference-test)"
+          }
+          request = urllib.request.Request("https://integrate.api.nvidia.com/v1/systemone", data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+          started = time.monotonic()
+          try:
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  result = json.loads(response.read().decode("utf-8"))
+              elapsed = round((time.monotonic() - started) * 1000)
+              answer = result.get("answers", {}).get("safe_to_run", {}) if isinstance(result, dict) else {}
+              probability = answer.get("noul") if isinstance(answer, dict) else None
+              if answer.get("type") == "noul" and isinstance(probability, (int, float)) and 0 <= probability <= 1:
+                  print(f"NVIDIA Decision: PASS — model=nvidia-nemotron-3.5-decision-8b; typed_noul_response=valid; latency={elapsed}ms")
+                  sys.exit(0)
+              print("NVIDIA Decision: FAIL — response did not match the documented typed-decision schema")
+              sys.exit(1)
+          except urllib.error.HTTPError as error:
+              detail = {}
+              try:
+                  parsed = json.loads(error.read(8192).decode("utf-8", errors="replace"))
+                  detail = parsed.get("error", parsed) if isinstance(parsed, dict) else {}
+              except (ValueError, UnicodeError):
+                  pass
+              code = re.sub(r"[^A-Za-z0-9_.-]", "", str(detail.get("code", "unknown")))[:64]
+              print(f"NVIDIA Decision: FAIL — http_{error.code}_{code or 'unknown'}")
+              sys.exit(1)
+          except Exception as error:
+              print(f"NVIDIA Decision: FAIL — {type(error).__name__}")
               sys.exit(1)
           PY
