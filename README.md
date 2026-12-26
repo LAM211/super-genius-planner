@@ -28,3 +28,12 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 
 ## Artifacts
 `REPORT.html`, `MASTER_PROMPT.md`, `AGENT_PROMPT.md`, `TASKS.json`, and `SPEC_DRAFT.md`.
+
+
+## GitHub status notifications (ntfy)
+- Planner status notifications are sent directly by GitHub Actions; they do not call Gemini, Groq, NVIDIA, OpenRouter, or any other AI provider and consume no AI API tokens.
+- Optional ntfy phone push uses the public `https://ntfy.sh` service without an ntfy authentication token. Set the GitHub Actions repository variable `NTFY_TOPIC` to a randomly generated, hard-to-guess 32–128 character identifier using only letters, digits, underscores, or hyphens. Optionally set `NTFY_SERVER` to another HTTPS ntfy server.
+- Do not store an ntfy token or add one to GitHub secrets for this integration. The workflow reads only the two non-secret repository variables.
+- **Privacy warning:** public ntfy topics are not private or authenticated. Anyone who knows or discovers the topic may read messages and publish to it. Use a unique random topic and send only generic workflow status plus the GitHub Actions run link. Never include issue text, prompts, target repository details, provider errors, or credentials.
+- Notification delivery is best-effort: invalid configuration, network errors, or ntfy outages do not fail or block the Planner workflow. A notification is not proof that a plan was approved, published, or executed.
+- If `NTFY_TOPIC` is unset, the notification step safely skips ntfy delivery. No AI call is made either way.
