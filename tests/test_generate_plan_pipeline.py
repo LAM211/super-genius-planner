@@ -54,8 +54,8 @@ def ready_triage(complexity="simple"):
 
 class PlannerPipelineTests(unittest.TestCase):
     def _run(self, triage, plan, critic=None):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+        tmp = tempfile.TemporaryDirectory()
+        root = Path(tmp.name)
             issue = root / "issue.json"
             triage_out = root / "triage.json"
             plan_out = root / "plan.json"
@@ -73,10 +73,10 @@ class PlannerPipelineTests(unittest.TestCase):
                 generate_plan, "call_llm_json", side_effect=responses
             ) as llm:
                 result = generate_plan.main()
-            return result, triage_out, plan_out, llm, root
+        return result, triage_out, plan_out, llm, root, tmp
 
     def test_ready_request_runs_triage_plan_and_writes_valid_plan(self):
-        result, triage_out, plan_out, llm, root = self._run(
+        result, triage_out, plan_out, llm, root, tmp = self._run(
             ready_triage(), valid_plan()
         )
         self.assertEqual(result, 0)
@@ -87,6 +87,7 @@ class PlannerPipelineTests(unittest.TestCase):
                          ["triage", "plan_json"])
         self.assertIs(llm.call_args_list[0].args[5],
                       llm.call_args_list[1].args[5])
+        tmp.cleanup()
 
     def test_needs_info_stops_before_plan_generation(self):
         triage = {
@@ -101,6 +102,7 @@ class PlannerPipelineTests(unittest.TestCase):
         self.assertTrue(triage_out.exists())
         self.assertFalse(plan_out.exists())
         self.assertEqual(llm.call_count, 1)
+        tmp.cleanup()
 
     def test_complex_high_risk_plan_runs_critic_with_same_budget(self):
         critic = {
@@ -119,6 +121,7 @@ class PlannerPipelineTests(unittest.TestCase):
         self.assertTrue(all(b is budgets[0] for b in budgets))
         saved = json.loads(plan_out.read_text())
         self.assertIn("Run recovery tests.", saved["verification_checklist"])
+        tmp.cleanup()
 
 
 if __name__ == "__main__":
