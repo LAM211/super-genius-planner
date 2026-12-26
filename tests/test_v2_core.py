@@ -3,6 +3,9 @@ from scripts.context_builder import build_context
 from scripts.plan_validation import validate_plan_semantics
 from scripts.prompt_compiler import compile_prompt
 from scripts.render_outputs import render_master_prompt
+from scripts.publish_to_target import main as publish_main
+from unittest.mock import patch
+import sys
 
 class V2CoreTests(unittest.TestCase):
     def plan(self):
@@ -41,5 +44,8 @@ class V2CoreTests(unittest.TestCase):
         self.assertNotIn("EDGE CASES",text)
     def test_mode_seven_includes_critique(self):
         self.assertIn("SELF-CRITIQUE",render_master_prompt(self.plan()))
+    def test_publisher_is_disabled_by_default(self):
+        with patch.object(sys, "argv", ["publish_to_target.py", "--target-repo", "LAM211/test-app", "--out-dir", "/tmp/none", "--issue-number", "1"]):
+            self.assertEqual(publish_main(), 1)
 
 if __name__=="__main__":unittest.main()
