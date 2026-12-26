@@ -11,7 +11,7 @@ permissions:
   contents: read
   issues: write
 concurrency:
-  group: planner-feedback-${{ github.event.issue.number || github.event.client_payload.plan_id || github.run_id }}
+  group: "planner-feedback-${{ github.event.issue.number || github.event.client_payload.plan_id || github.run_id }}"
   cancel-in-progress: true
 jobs:
   feedback:
