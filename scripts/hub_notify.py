@@ -2,12 +2,14 @@
 import argparse
 import json
 import os
-import sys
+import re
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "config" / "policy.json"
+TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
 
 
 def load_policy(path: Path = DEFAULT_POLICY_PATH) -> dict:
@@ -36,7 +38,7 @@ def _post_text(url: str, text: str, headers=None):
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, data=text.encode("utf-8"), headers=hdrs, method="POST")
-    with urllib.request.urlopen(req, timeout=30):
+    with urllib.request.urlopen(req, timeout=8):
         pass
 
 
@@ -63,15 +65,30 @@ def notify(event: str, workflow: str, run_url: str, environ=None) -> int:
 
     topic = env.get("NTFY_TOPIC", "").strip()
     if topic:
-        server = env.get("NTFY_SERVER", "").strip() or policy.get("notifications", {}).get("default_server", "")
-        if not server:
-            print("[Notify] ntfy topic configured without a private server; skipped")
+        server = env.get("NTFY_SERVER", "").strip() or policy.get("notifications", {}).get("default_server", "https://ntfy.sh")
+        try:
+            parsed = urllib.parse.urlsplit(server)
+            valid_server = (
+                parsed.scheme == "https" and bool(parsed.hostname)
+                and not parsed.username and not parsed.password
+                and not parsed.query and not parsed.fragment
+            )
+        except Exception:
+            valid_server = False
+        if not TOPIC_RE.fullmatch(topic):
+            print("[Notify] ntfy topic must be a high-entropy 32-128 character identifier; skipped")
+        elif not valid_server:
+            print("[Notify] ntfy server must be a valid HTTPS URL; skipped")
         else:
-            headers = {"Priority": priority, "Title": title}
+            headers = {"Priority": str(priority), "Title": str(title)}
             if tags:
-                headers["Tags"] = ",".join(tags)
-            _post_text(f"{server.rstrip('/')}/{topic}", message, headers=headers)
-            sent = True
+                headers["Tags"] = ",".join(str(tag) for tag in tags)
+            try:
+                _post_text(f"{server.rstrip('/')}/{topic}", message, headers=headers)
+                sent = True
+            except Exception:
+                # Notification delivery must never break Planner execution.
+                print("[Notify] ntfy delivery failed; Planner continues")
 
     webhook = env.get("DISCORD_WEBHOOK_URL", "").strip()
     if webhook:
