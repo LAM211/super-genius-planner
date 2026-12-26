@@ -37,3 +37,9 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 - **Privacy warning:** public ntfy topics are not private or authenticated. Anyone who knows or discovers the topic may read messages and publish to it. Use a unique random topic and send only generic workflow status plus the GitHub Actions run link. Never include issue text, prompts, target repository details, provider errors, or credentials.
 - Notification delivery is best-effort: invalid configuration, network errors, or ntfy outages do not fail or block the Planner workflow. A notification is not proof that a plan was approved, published, or executed.
 - If `NTFY_TOPIC` is unset, the notification step safely skips ntfy delivery. No AI call is made either way.
+
+## Manual ntfy delivery test
+- The `Manual ntfy Test` workflow is available through Actions → Manual ntfy Test → Run workflow.
+- The confirmation checkbox defaults to off. Select it only when you intentionally want to send one generic test notification to the configured `NTFY_TOPIC`; leaving it off sends nothing.
+- The workflow reads only the `NTFY_TOPIC` and optional `NTFY_SERVER` repository variables, has read-only repository permissions, and does not run the Planner, access AI provider credentials, or modify issues.
+- The test message contains only a generic test workflow label and its GitHub Actions run URL. Public ntfy topic privacy warnings above still apply.

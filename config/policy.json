@@ -121,6 +121,13 @@
         "tags": [
           "repeat"
         ]
+      },
+      "manual_test": {
+        "title": "[Planner] ntfy Test",
+        "priority": "low",
+        "tags": [
+          "test_tube"
+        ]
       }
     },
     "authentication": "none",

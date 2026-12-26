@@ -78,6 +78,19 @@ class NotifyTests(unittest.TestCase):
         self.assertTrue(len(tags) >= 1)
         self.assertIn("Planner Run", message)
 
+    def test_build_notification_maps_manual_ntfy_test(self):
+        policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
+        title, message, priority, tags = build_notification(
+            "manual_test",
+            "Super Genius Planner manual ntfy test",
+            "https://example.test/run/2",
+            policy,
+        )
+        self.assertEqual(title, "[Planner] ntfy Test")
+        self.assertEqual(priority, "low")
+        self.assertEqual(tags, ["test_tube"])
+        self.assertIn("https://example.test/run/2", message)
+
 
 if __name__ == "__main__":
     unittest.main()
