@@ -76,8 +76,7 @@ jobs:
           python - <<'PY'
           import json,os
           d=json.load(open("/tmp/triage.json"))
-          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"
-")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"\n")
           PY
       - name: Ask Owner for missing information
         if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info == 'true' }}
@@ -87,12 +86,7 @@ jobs:
           from pathlib import Path
           triage=json.load(open("/tmp/triage.json"))
           questions=triage.get("questions",[])
-          body="### Planner needs more information
-
-"+"
-".join("- "+str(q) for q in questions)+"
-
-After updating this issue, add the \\`plan:request\\` label to resume."
+          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \\`plan:request\\` label to resume."
           Path("/tmp/needs-info.md").write_text(body)
           PY
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md
