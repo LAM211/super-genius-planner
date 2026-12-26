@@ -11,6 +11,7 @@ class FeedbackTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
+        cls.policy["target_repositories"]["allowed"] = ["LAM211/test-app"]
         cls.valid_payload = {
             "target_repo": "LAM211/test-app",
             "planner_issue_number": 12,
@@ -37,14 +38,14 @@ class FeedbackTests(unittest.TestCase):
         payload.pop("error_summary")
         ok, reason = validate_payload(payload, self.policy)
         self.assertFalse(ok)
-        self.assertIn("missing_field", reason)
+        self.assertIn("schema_invalid", reason)
 
     def test_payload_too_large_fails(self):
         payload = dict(self.valid_payload)
-        payload["excerpt"] = "x" * 20000
+        payload["excerpt"] = "x" * 5000
         ok, reason = validate_payload(payload, self.policy)
         self.assertFalse(ok)
-        self.assertTrue(reason.startswith("payload_too_large") or reason.startswith("excerpt_too_long"))
+        self.assertTrue(reason.startswith("schema_invalid") or reason.startswith("payload_too_large") or reason.startswith("excerpt_too_long"))
 
     def test_human_only_reason_blocks_replan(self):
         payload = dict(self.valid_payload)
@@ -55,7 +56,7 @@ class FeedbackTests(unittest.TestCase):
 
     def test_max_cycles_blocks_replan(self):
         payload = dict(self.valid_payload)
-        payload["attempt_count"] = 99
+        payload["attempt_count"] = 3
         result = decide(payload, self.policy)
         self.assertEqual(result["action"], "block_for_human")
 

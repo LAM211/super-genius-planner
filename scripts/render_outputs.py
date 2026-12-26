@@ -6,6 +6,10 @@ import json
 import re
 import sys
 from pathlib import Path
+try:
+    from .prompt_compiler import compile_prompt
+except ImportError:
+    from prompt_compiler import compile_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "templates"
@@ -19,36 +23,33 @@ def md_list(items, bullet="- "):
 
 def render_master_prompt(plan: dict) -> str:
     mp = plan.get("master_prompt", {})
-    comp = mp.get("comparison") or {}
-    parts = []
-    parts.append("# Master Prompt — Super Genius Planner")
-    parts.append("")
-    parts.append(f"**Section Mode:** {mp.get('section_mode','7')}")
-    parts.append("")
-    parts.append("## 1. ROLE\n" + str(mp.get("role", "")))
-    parts.append("## 2. CONTEXT & GOAL\n" + str(mp.get("context_goal", "")))
-    if comp:
-        parts.append("## 3. EXAMPLES / COMPARISON")
-        for k in ("working", "failing", "desired", "undesired"):
-            if comp.get(k):
-                parts.append(f"- **{k.title()}:** {comp[k]}")
-    parts.append("## 4. REASONING / PROCESS\n" + md_list(mp.get("reasoning_process", [])))
-    parts.append("## 5. CONSTRAINTS & EDGE CASES")
-    parts.append("### Constraints\n" + md_list(mp.get("constraints", [])))
-    parts.append("### Edge Cases\n" + md_list(mp.get("edge_cases", [])))
-    parts.append("## 6. OUTPUT FORMAT\n" + md_list(mp.get("output_format", [])))
-    parts.append("## 7. SELF-CRITIQUE & REFINE\n" + md_list(mp.get("self_critique", [])))
-    if mp.get("phase_gate"):
-        parts.append("## 8. PHASE GATE\n" + str(mp["phase_gate"]))
-    if mp.get("guardrails"):
-        parts.append("## 9. GUARDRAILS\n" + md_list(mp["guardrails"]))
-    if mp.get("verification_rollback"):
-        parts.append("## 10. VERIFICATION & ROLLBACK\n" + md_list(mp["verification_rollback"]))
-    parts.append("---")
-    parts.append("## Assumptions\n" + md_list(plan.get("assumptions", [])))
-    parts.append("## Open Questions\n" + md_list(plan.get("open_questions", [])))
+    mode = mp.get("section_mode", "7")
+    parts = ["# Master Prompt — Super Genius Planner", "",
+             f"**Section Mode:** {mode}", "",
+             "## 1. ROLE\n" + str(mp.get("role", "")),
+             "## 2. CONTEXT & GOAL\n" + str(mp.get("context_goal", "")),
+             "## 3. REASONING / PROCESS\n" + md_list(mp.get("reasoning_process", [])),
+             "## 4. CONSTRAINTS\n" + md_list(mp.get("constraints", []))]
+    if mode in ("7", "7+"):
+        comp = mp.get("comparison") or {}
+        if comp:
+            parts.append("## EXAMPLES / COMPARISON")
+            for key in ("working", "failing", "desired", "undesired"):
+                if comp.get(key):
+                    parts.append(f"- **{key.title()}:** {comp[key]}")
+        parts.append("## EDGE CASES\n" + md_list(mp.get("edge_cases", [])))
+        parts.append("## SELF-CRITIQUE & REFINE\n" + md_list(mp.get("self_critique", [])))
+    parts.append("## OUTPUT FORMAT\n" + md_list(mp.get("output_format", [])))
+    if mode == "7+":
+        if mp.get("phase_gate"):
+            parts.append("## PHASE GATE\n" + str(mp["phase_gate"]))
+        if mp.get("guardrails"):
+            parts.append("## GUARDRAILS\n" + md_list(mp["guardrails"]))
+        if mp.get("verification_rollback"):
+            parts.append("## VERIFICATION & ROLLBACK\n" + md_list(mp["verification_rollback"]))
+    parts.extend(["---", "## Assumptions\n" + md_list(plan.get("assumptions", [])),
+                  "## Open Questions\n" + md_list(plan.get("open_questions", []))])
     return "\n\n".join(parts)
-
 
 def render_spec_draft(plan: dict, plan_id: str, target_repo: str) -> str:
     lines = []
@@ -250,11 +251,12 @@ def main():
     now_iso = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
     (out_dir / "MASTER_PROMPT.md").write_text(render_master_prompt(plan), encoding="utf-8")
+    (out_dir / "AGENT_PROMPT.md").write_text(compile_prompt(plan, "generic"), encoding="utf-8")
     (out_dir / "SPEC_DRAFT.md").write_text(render_spec_draft(plan, f"plan-{args.issue_number}", args.target_repo), encoding="utf-8")
     tasks = build_tasks_json(plan, args.issue_number, args.target_repo, now_iso)
     (out_dir / "TASKS.json").write_text(json.dumps(tasks, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "REPORT.html").write_text(render_html_report(plan, f"plan-{args.issue_number}", args.target_repo, tasks), encoding="utf-8")
-    print(f"[Render] Wrote 4 files to {out_dir}")
+    print(f"[Render] Wrote 5 files to {out_dir}")
     return 0
 
 

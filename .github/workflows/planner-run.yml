@@ -1,73 +1,59 @@
-name: "Planner Run"
-
-on:
+name: Planner Run
+'on':
   issues:
-    types: [opened, edited, labeled]
-
-permissions:
-  contents: read
-  issues: write
-
+    types:
+      - opened
+      - edited
+      - labeled
+permissions: {contents: read, issues: write}
 concurrency:
-  group: planner-issue-${{ github.event.issue.number }}
-  cancel-in-progress: true
-
+  group: "planner-issue-${{ github.event.issue.number }}"
+  cancel-in-progress: false
 jobs:
   planner:
-    if: ${{ github.event.issue.pull_request == null }}
+    if: ${{ github.event_name == 'issues' && github.event.issue.pull_request == null && contains(github.event.issue.labels.*.name, 'plan:request') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     env:
-      PLANNER_SUPER_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      NTFY_SERVER: ${{ vars.NTFY_SERVER }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
-      GH_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout Planner
-        uses: actions/checkout@v4
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Parse and validate issue
-        id: parse
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: live_request
+        name: Confirm request is still active before spending tokens
         run: |
-          python scripts/parse_issue.py \
-            --event-path "$GITHUB_EVENT_PATH" \
-            --policy-path config/policy.json \
-            --github-output "$GITHUB_OUTPUT"
-
-      - name: Stop if trigger not allowed
-        if: ${{ steps.parse.outputs.allowed != 'true' }}
+          ACTIVE="$(gh issue view "$ISSUE_NUMBER" --json labels --jq '[.labels[].name] | index("plan:request") != null')"
+          echo "active=$ACTIVE" >> "$GITHUB_OUTPUT"
+          if [ "$ACTIVE" != "true" ]; then
+            echo "Request was already claimed or withdrawn; skipping duplicate queued run."
+          fi
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with: {python-version: "3.11"}
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        run: python -m pip install -r requirements.txt
+      - id: parse
+        if: ${{ steps.live_request.outputs.active == 'true' }}
+        name: Fail-closed owner and target authorization
+        run: python scripts/parse_issue.py --event-path "$GITHUB_EVENT_PATH" --policy-path config/policy.json --github-output "$GITHUB_OUTPUT"
+      - name: Stop unless authorized
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.parse.outputs.allowed != 'true' }}
         run: |
-          echo "Trigger not allowed: ${{ steps.parse.outputs.reason }}"
-          exit 0
-
-      - name: Label in-progress
+          echo "Rejected: ${{ steps.parse.outputs.reason }}"
+          exit 1
+      - name: Claim request and prevent duplicate runs
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.parse.outputs.allowed == 'true' }}
         run: |
-          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --add-label "plan:in-progress" || true
-
-      - name: Write issue json
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:needs-info" --remove-label "plan:ready" --remove-label "plan:blocked" --add-label "plan:in-progress"
+      - name: Prepare request
+        if: ${{ steps.live_request.outputs.active == 'true' }}
         run: |
           python - <<'PY'
-          import json, os
+          import json,os
           from pathlib import Path
-          env = os.environ
-          data = {
-            "target_repo": env.get("TARGET_REPO",""),
-            "request_type": env.get("REQUEST_TYPE",""),
-            "complexity_mode": env.get("COMPLEXITY_MODE","auto"),
-            "rough_idea": env.get("ROUGH_IDEA",""),
-            "constraints": env.get("CONSTRAINTS",""),
-            "existing_context": env.get("EXISTING_CONTEXT",""),
-            "priority": env.get("PRIORITY","Normal"),
-          }
-          Path("/tmp/issue.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+          keys=("target_repo","request_type","complexity_mode","rough_idea","constraints","existing_context","priority")
+          Path("/tmp/issue.json").write_text(json.dumps({k:os.getenv(k.upper(),"") for k in keys}))
           PY
         env:
           TARGET_REPO: ${{ steps.parse.outputs.target_repo }}
@@ -77,112 +63,72 @@ jobs:
           CONSTRAINTS: ${{ steps.parse.outputs.constraints }}
           EXISTING_CONTEXT: ${{ steps.parse.outputs.existing_context }}
           PRIORITY: ${{ steps.parse.outputs.priority }}
-
-      - name: Generate plan
-        run: |
-          python scripts/generate_plan.py \
-            --issue-json /tmp/issue.json \
-            --out-triage /tmp/triage.json \
-            --out-plan /tmp/plan.json
-
-      - name: Handle needs_info
-        id: needs_info
-        run: |
-          if [ -f /tmp/triage.json ] && grep -q '"status": "needs_info"' /tmp/triage.json; then
-            echo "needs_info=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "needs_info=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Comment questions and label needs-info
-        if: ${{ steps.needs_info.outputs.needs_info == 'true' }}
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        run: python scripts/generate_plan.py --issue-json /tmp/issue.json --out-triage /tmp/triage.json --out-plan /tmp/plan.json
+      - id: needs_info
+        if: ${{ steps.live_request.outputs.active == 'true' }}
         run: |
           python - <<'PY'
-          import json, os, subprocess
-          triage = json.loads(open("/tmp/triage.json", encoding="utf-8").read())
-          qs = triage.get("questions", [])
-          body = "### Planner needs more information\n\n" + "\n".join(f"- {q}" for q in qs) + "\n\nPlease edit this issue with the answers."
-          subprocess.run(["gh","issue","comment",os.environ["ISSUE_NUMBER"],"--body",body], check=True)
-          subprocess.run(["gh","issue","edit",os.environ["ISSUE_NUMBER"],"--remove-label","plan:in-progress","--add-label","plan:needs-info"], check=True)
+          import json,os
+          d=json.load(open("/tmp/triage.json"))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"\n")
           PY
-          python scripts/hub_notify.py --event needs_info --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          exit 0
-
-      - name: Render outputs
-        run: |
-          python scripts/render_outputs.py \
-            --plan-json /tmp/plan.json \
-            --out-dir /tmp/plan-out \
-            --issue-number "$ISSUE_NUMBER" \
-            --target-repo "${{ steps.parse.outputs.target_repo }}"
-
-      - name: Publish to target repo
-        id: publish
-        run: |
-          python scripts/publish_to_target.py \
-            --target-repo "${{ steps.parse.outputs.target_repo }}" \
-            --out-dir /tmp/plan-out \
-            --issue-number "$ISSUE_NUMBER" \
-            --github-output "$GITHUB_OUTPUT"
-
-      - name: Create PR in target repo
-        id: pr
+      - name: Ask Owner for missing information
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info == 'true' }}
         run: |
           python - <<'PY'
-          import os, subprocess
-          target = os.environ["TARGET_REPO"]
-          branch = os.environ["BRANCH"]
-          issue = os.environ["ISSUE_NUMBER"]
-          title = f"docs(plan): add plan-{issue}"
-          body = "Generated by Super Genius Planner.\n\nReview REPORT.html before merging."
-
-          # Check if a PR already exists for this branch
-          existing = subprocess.run(
-            ["gh","pr","list","--repo",target,"--head",branch,"--state","open",
-             "--json","url","-q",".[0].url"],
-            capture_output=True, text=True, check=False
-          )
-          url = (existing.stdout or "").strip()
-
-          if not url.startswith("http"):
-              out = subprocess.run(
-                ["gh","pr","create","--repo",target,"--base","main","--head",branch,
-                 "--title",title,"--body",body],
-                capture_output=True, text=True, check=False
-              )
-              url = (out.stdout or "").strip()
-              if not url.startswith("http"):
-                  print("PR_CREATE_FAILED:", out.stderr)
-
-          print(f"pr_url={url}")
-          with open(os.environ["GITHUB_OUTPUT"],"a",encoding="utf-8") as fh:
-              fh.write(f"pr_url={url}\n")
+          import json
+          from pathlib import Path
+          triage=json.load(open("/tmp/triage.json"))
+          questions=triage.get("questions",[])
+          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \`plan:request\` label to resume."
+          Path("/tmp/needs-info.md").write_text(body)
           PY
-        env:
-          TARGET_REPO: ${{ steps.parse.outputs.target_repo }}
-          BRANCH: ${{ steps.publish.outputs.branch }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-
-      - name: Comment summary and label ready
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:request" --add-label "plan:needs-info"
+      - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
+        run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
+      - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
+        run: python scripts/render_outputs.py --plan-json /tmp/plan.json --out-dir /tmp/plan-out --issue-number "$ISSUE_NUMBER" --target-repo "${{ steps.parse.outputs.target_repo }}"
+      - name: Validate rendered task artifact
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: |
           python - <<'PY'
-          import os, subprocess
-          pr = os.environ.get('PR_URL','') or '(no PR url)'
-          body = f"### Planner ready\n\nPR: {pr}\n\nFiles: docs/plans/plan-{os.environ['ISSUE_NUMBER']}/"
-          subprocess.run(["gh","issue","comment",os.environ["ISSUE_NUMBER"],"--body",body], check=True)
-          subprocess.run(["gh","issue","edit",os.environ["ISSUE_NUMBER"],
-                          "--remove-label","plan:in-progress",
-                          "--add-label","plan:ready"], check=True)
+          import json
+          from scripts.plan_validation import validate_schema
+          validate_schema(json.load(open("/tmp/plan-out/TASKS.json")),"schemas/tasks.schema.json")
           PY
-        env:
-          PR_URL: ${{ steps.pr.outputs.pr_url }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-
-      - name: Notify plan_ready
+      - name: Preserve generated plan outputs
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: planner-plan-${{ github.event.issue.number }}-run-${{ github.run_id }}
+          path: /tmp/plan-out/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Notify Owner that plan is ready
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: |
-          python scripts/hub_notify.py --event plan_ready --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          cat > /tmp/plan-ready.md <<EOF
+          ## Planner output is ready
 
-      - name: Notify on failure
-        if: ${{ failure() }}
+          The generated plan files are preserved as a workflow artifact for 30 days.
+
+          [Download/view the Planner artifacts]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+
+          **Target repository:** ${{ steps.parse.outputs.target_repo }}
+
+          Review the generated plan before authorizing any downstream execution. This workflow does not publish to the target repository or authorize code changes.
+          EOF
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/plan-ready.md
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:needs-info" --add-label "plan:ready"
+      - if: ${{ failure() && steps.live_request.outputs.active == 'true' }}
         run: |
-          python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:in-progress" --add-label "plan:blocked" || true
+          python scripts/hub_notify.py --event blocked --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  ignore_non_request_events:
+    if: ${{ github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'plan:request') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "No authorized plan:request event; no planner or AI calls executed."
