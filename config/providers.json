@@ -1,37 +1,26 @@
 {
   "timeout_seconds": 45,
   "max_retries_per_provider": 0,
-  "retry_on_status": [
-    429,
-    500,
-    502,
-    503,
-    504
-  ],
-  "default_order": [
-    "gemini-flash-lite"
-  ],
+  "retry_on_status": [429, 500, 502, 503, 504],
+  "default_order": ["gemini-flash-lite"],
   "stages": {
     "triage": {
-      "preferred_order": [
-        "gemini-flash-lite"
-      ],
+      "preferred_order": ["gemini-flash-lite"],
+      "fallback_order": [],
       "temperature": 0.1,
       "max_output_tokens": 700,
       "max_input_chars": 7000
     },
     "plan_json": {
-      "preferred_order": [
-        "gemini-flash"
-      ],
+      "preferred_order": ["gemini-flash"],
+      "fallback_order": [],
       "temperature": 0.2,
       "max_output_tokens": 6000,
       "max_input_chars": 16000
     },
     "critic": {
-      "preferred_order": [
-        "gemini-flash-lite"
-      ],
+      "preferred_order": ["gemini-flash-lite"],
+      "fallback_order": [],
       "temperature": 0.1,
       "max_output_tokens": 1200,
       "max_input_chars": 10000
@@ -39,17 +28,33 @@
   },
   "providers": {
     "gemini-flash-lite": {
+      "enabled": true,
       "api_key_env": "GEMINI_API_KEY",
       "default_model": "gemini-2.5-flash-lite",
       "base_url": "https://generativelanguage.googleapis.com/v1beta/models",
       "type": "gemini"
     },
     "gemini-flash": {
+      "enabled": true,
       "api_key_env": "GEMINI_API_KEY",
       "default_model": "gemini-2.5-flash",
       "base_url": "https://generativelanguage.googleapis.com/v1beta/models",
       "type": "gemini"
+    },
+    "groq": {
+      "enabled": false,
+      "api_key_env": "GROQ_API_KEY",
+      "model_env": "GROQ_MODEL",
+      "base_url": "https://api.groq.com/openai/v1/chat/completions",
+      "type": "openai_compatible"
+    },
+    "nvidia": {
+      "enabled": false,
+      "api_key_env": "NVIDIA_API_KEY",
+      "model_env": "NVIDIA_MODEL",
+      "base_url": "https://integrate.api.nvidia.com/v1/chat/completions",
+      "type": "openai_compatible"
     }
   },
-  "notes": "Model IDs are configurable defaults, not a live availability or free-quota guarantee. Verify current provider catalogue and quotas before use. No unverified fallback providers are enabled."
+  "notes": "Groq and NVIDIA adapters are present but disabled by default. Enable only after Owner verifies model IDs, account access, quotas, and secret configuration. No unverified fallback providers are enabled. Gemini model IDs are configurable defaults, not a live availability or free-quota guarantee."
 }
