@@ -124,6 +124,7 @@ jobs:
           PY
 
       - name: Test NVIDIA Nemotron Bolt chat inference
+        if: always()
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_MODEL: ${{ inputs.nvidia_model }}
@@ -199,6 +200,7 @@ jobs:
           PY
 
       - name: Test NVIDIA Nemotron Decision SystemOne inference
+        if: always()
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_DECISION_MODEL: ${{ inputs.nvidia_decision_model }}
