@@ -172,17 +172,21 @@ def render_html_report(plan: dict, plan_id: str, target_repo: str, tasks: dict) 
             f"<td>{html.escape(str(wp.get('priority','')))}</td>"
             "</tr>"
         )
-    phase_rows = []
+        phase_rows = []
     for ph in plan.get("phases", []):
         for t in ph.get("tasks", []):
+            _ver = t.get("verification", [])
+            if isinstance(_ver, str):
+                _ver = [_ver]
             phase_rows.append(
                 "<tr>"
                 f"<td>{html.escape(str(ph.get('id','')))}</td>"
                 f"<td>{html.escape(str(t.get('id','')))}</td>"
                 f"<td>{html.escape(str(t.get('title','')))}</td>"
                 f"<td>{html.escape(str(t.get('priority','')))}</td>"
-                f"<td>{html.escape(', '.join(t.get('verification', [])))}</td>"
+                f"<td>{html.escape(', '.join(_ver))}</td>"
                 "</tr>"
+            )
             )
     checklist = "".join(f"<li>{html.escape(str(x))}</li>" for x in plan.get("verification_checklist", []))
     assumptions = "".join(f"<li>{html.escape(str(x))}</li>" for x in plan.get("assumptions", []))
