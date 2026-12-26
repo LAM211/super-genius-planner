@@ -1,5 +1,5 @@
 name: Planner Feedback Loop
-on:
+'on':
   repository_dispatch:
     types:
       - hub_failure
