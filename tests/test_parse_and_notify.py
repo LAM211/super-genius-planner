@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from scripts.hub_notify import build_notification
+from unittest.mock import patch\n\nfrom scripts.hub_notify import build_notification, notify
 from scripts.parse_issue import detect_secret_leak, parse_issue_body, validate_trigger
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +77,32 @@ class NotifyTests(unittest.TestCase):
         self.assertEqual(priority, "high")
         self.assertTrue(len(tags) >= 1)
         self.assertIn("Planner Run", message)
+
+
+    def test_ntfy_uses_default_server_and_bearer_token(self):
+        with patch("scripts.hub_notify._post_text") as post:
+            result = notify(
+                "plan_ready",
+                "Planner Run",
+                "https://example.test/run/1",
+                environ={"NTFY_TOPIC": "a" * 40, "NTFY_TOKEN": "test-token"},
+            )
+        self.assertEqual(result, 0)
+        args, kwargs = post.call_args
+        self.assertEqual(args[0], "https://ntfy.sh/" + "a" * 40)
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-token")
+        self.assertEqual(kwargs["headers"]["Priority"], "high")
+
+    def test_ntfy_rejects_guessable_topic_without_network_call(self):
+        with patch("scripts.hub_notify._post_text") as post:
+            result = notify("blocked", "Planner Run", "", environ={"NTFY_TOPIC": "short-topic"})
+        self.assertEqual(result, 0)
+        post.assert_not_called()
+
+    def test_ntfy_delivery_failure_is_non_fatal(self):
+        with patch("scripts.hub_notify._post_text", side_effect=TimeoutError("network")):
+            result = notify("blocked", "Planner Run", "", environ={"NTFY_TOPIC": "b" * 40})
+        self.assertEqual(result, 0)
 
 
 if __name__ == "__main__":
