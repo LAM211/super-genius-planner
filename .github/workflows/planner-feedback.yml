@@ -1,9 +1,11 @@
 name: Planner Feedback Loop
 on:
   repository_dispatch:
-    types: [hub_failure]
+    types:
+      - hub_failure
   issues:
-    types: [labeled]
+    types:
+      - labeled
 permissions:
   contents: read
   issues: write
