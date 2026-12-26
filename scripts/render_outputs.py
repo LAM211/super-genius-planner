@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from prompt_compiler import compile_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "templates"
@@ -250,11 +251,12 @@ def main():
     now_iso = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
     (out_dir / "MASTER_PROMPT.md").write_text(render_master_prompt(plan), encoding="utf-8")
+    (out_dir / "AGENT_PROMPT.md").write_text(compile_prompt(plan, "generic"), encoding="utf-8")
     (out_dir / "SPEC_DRAFT.md").write_text(render_spec_draft(plan, f"plan-{args.issue_number}", args.target_repo), encoding="utf-8")
     tasks = build_tasks_json(plan, args.issue_number, args.target_repo, now_iso)
     (out_dir / "TASKS.json").write_text(json.dumps(tasks, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "REPORT.html").write_text(render_html_report(plan, f"plan-{args.issue_number}", args.target_repo, tasks), encoding="utf-8")
-    print(f"[Render] Wrote 4 files to {out_dir}")
+    print(f"[Render] Wrote 5 files to {out_dir}")
     return 0
 
 
