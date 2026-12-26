@@ -1,40 +1,59 @@
 #!/usr/bin/env python3
-"""Bounded provider routing: deterministic stages, explicit budgets, no silent retry storm."""
-import json,os,sys,time,urllib.error,urllib.request
+"""Bounded provider routing with explicit opt-in adapters and no silent retry storm."""
+import json,os,sys,urllib.error,urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+
 def load_providers(path=None):
  return json.loads(Path(path or ROOT/"config/providers.json").read_text(encoding="utf-8"))
+
 def _post_json(url,payload,headers,timeout):
  req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers=headers,method="POST")
  with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read().decode("utf-8"))
+
 def call_provider(name,cfg,stage,system,user):
  key=os.getenv(cfg.get("api_key_env",""),"").strip()
  if not key:raise RuntimeError("missing configured provider credential")
- model=os.getenv(cfg.get("model_env",""),"").strip() or cfg["default_model"]
- timeout=min(int(stage.get("timeout_seconds",45)),60);max_tokens=int(stage.get("max_output_tokens",1200))
+ model=os.getenv(cfg.get("model_env",""),"").strip() if cfg.get("model_env") else ""
+ model=model or cfg.get("default_model","").strip()
+ if not model:raise RuntimeError("missing configured provider model")
+ timeout=min(int(stage.get("timeout_seconds",45)),60)
+ max_tokens=int(stage.get("max_output_tokens",1200))
  if cfg.get("type")=="gemini":
   url=f'{cfg["base_url"].rstrip("/")}/{model}:generateContent'
   data=_post_json(url,{"contents":[{"role":"user","parts":[{"text":system+"\n\n"+user}]}],"generationConfig":{"temperature":float(stage.get("temperature",.1)),"maxOutputTokens":max_tokens}},{"Content-Type":"application/json","x-goog-api-key":key},timeout)
   return data["candidates"][0]["content"]["parts"][0]["text"]
- url=cfg["base_url"];data=_post_json(url,{"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":user}],"temperature":float(stage.get("temperature",.1)),"max_tokens":max_tokens},{"Content-Type":"application/json","Authorization":"Bearer "+key},timeout)
- return data["choices"][0]["message"]["content"]
+ if cfg.get("type")=="openai_compatible":
+  url=cfg["base_url"]
+  data=_post_json(url,{"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":user}],"temperature":float(stage.get("temperature",.1)),"max_tokens":max_tokens},{"Content-Type":"application/json","Authorization":"Bearer "+key},timeout)
+  return data["choices"][0]["message"]["content"]
+ raise RuntimeError("unsupported configured provider type")
+
 def call_llm(stage_name,system_prompt,user_prompt,preferred="auto",config_path=None):
- cfg=load_providers(config_path);stages=cfg.get("stages",{});stage=stages.get(stage_name)
+ cfg=load_providers(config_path);stage=cfg.get("stages",{}).get(stage_name)
  if not stage:raise ValueError("Unknown LLM stage: "+stage_name)
- max_chars=int(stage.get("max_input_chars",12000));system_prompt=system_prompt[:max_chars//3];user_prompt=user_prompt[:max_chars-len(system_prompt)]
- providers=cfg.get("providers",{});order=[preferred] if preferred!="auto" and preferred in providers else stage.get("preferred_order",cfg.get("default_order",[]))
+ max_chars=int(stage.get("max_input_chars",12000))
+ system_prompt=system_prompt[:max_chars//3]
+ user_prompt=user_prompt[:max_chars-len(system_prompt)]
+ providers=cfg.get("providers",{})
+ if preferred!="auto":
+  order=[preferred]
+ else:
+  order=list(stage.get("preferred_order",cfg.get("default_order",[])))
+  order.extend(stage.get("fallback_order",[]))
  if not order:raise RuntimeError("No provider configured for stage")
  errors=[]
  for name in order:
   item=providers.get(name)
-  if not item:continue
+  if not item or item.get("enabled",True) is not True:continue
   try:return call_provider(name,item,stage,system_prompt,user_prompt)
   except urllib.error.HTTPError as e:
    errors.append(f"{name}:HTTP_{e.code}")
-   if e.code not in (429,500,502,503,504):break
-  except Exception as e:errors.append(f"{name}:{type(e).__name__}")
- raise RuntimeError("Configured provider unavailable or budget exhausted: "+",".join(errors))
+   if e.code not in cfg.get("retry_on_status",[429,500,502,503,504]):break
+  except Exception as e:
+   errors.append(f"{name}:{type(e).__name__}")
+ raise RuntimeError("Configured provider unavailable or disabled: "+(",".join(errors) or "no enabled provider in stage order"))
+
 if __name__=="__main__":
  if len(sys.argv)<4:raise SystemExit(2)
  print(call_llm(sys.argv[1],Path(sys.argv[2]).read_text(),Path(sys.argv[3]).read_text(),sys.argv[4] if len(sys.argv)>4 else "auto"))
