@@ -41,9 +41,10 @@ jobs:
         if: ${{ steps.decide.outputs.action == 'block_for_human' }}
         run: |
           gh issue edit "${{ github.event.issue.number }}" --remove-label "plan:replan" --add-label "plan:blocked" || true
-      - name: Queue replan request
+      - name: Return replan to Owner for explicit trigger
         if: ${{ steps.decide.outputs.action == 'replan_tasks' && github.event_name == 'issues' }}
         run: |
-          gh issue edit "${{ github.event.issue.number }}" --remove-label "plan:replan" --add-label "plan:request"
+          gh issue edit "${{ github.event.issue.number }}" --remove-label "plan:replan"
+          gh issue comment "${{ github.event.issue.number }}" --body "Feedback payload validated. Owner may now add the plan:request label to start a fresh, separately authorized planning run."
       - if: failure()
         run: python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
