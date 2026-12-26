@@ -1,8 +1,9 @@
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from scripts.hub_notify import build_notification
+from scripts.hub_notify import build_notification, notify
 from scripts.parse_issue import detect_secret_leak, parse_issue_body, validate_trigger
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +91,21 @@ class NotifyTests(unittest.TestCase):
         self.assertEqual(priority, "low")
         self.assertEqual(tags, ["test_tube"])
         self.assertIn("https://example.test/run/2", message)
+
+    def test_notify_accepts_existing_short_topic_name(self):
+        env = {"NTFY_TOPIC": "Planner211", "NTFY_SERVER": "https://ntfy.sh"}
+        with patch("scripts.hub_notify._post_text") as post:
+            result = notify("manual_test", "Planner test", "https://example.test/run/3", env)
+        self.assertEqual(result, 0)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], "https://ntfy.sh/Planner211")
+
+    def test_notify_rejects_unsafe_topic_characters(self):
+        env = {"NTFY_TOPIC": "Planner 211", "NTFY_SERVER": "https://ntfy.sh"}
+        with patch("scripts.hub_notify._post_text") as post:
+            result = notify("manual_test", "Planner test", "https://example.test/run/4", env)
+        self.assertEqual(result, 0)
+        post.assert_not_called()
 
 
 if __name__ == "__main__":

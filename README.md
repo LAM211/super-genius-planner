@@ -32,14 +32,14 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 
 ## GitHub status notifications (ntfy)
 - Planner status notifications are sent directly by GitHub Actions; they do not call Gemini, Groq, NVIDIA, OpenRouter, or any other AI provider and consume no AI API tokens.
-- Optional ntfy phone push uses the public `https://ntfy.sh` service without an ntfy authentication token. Set the GitHub Actions repository variable `NTFY_TOPIC` to a randomly generated, hard-to-guess 32–128 character identifier using only letters, digits, underscores, or hyphens. Optionally set `NTFY_SERVER` to another HTTPS ntfy server.
-- Do not store an ntfy token or add one to GitHub secrets for this integration. The workflow reads only the two non-secret repository variables.
-- **Privacy warning:** public ntfy topics are not private or authenticated. Anyone who knows or discovers the topic may read messages and publish to it. Use a unique random topic and send only generic workflow status plus the GitHub Actions run link. Never include issue text, prompts, target repository details, provider errors, or credentials.
+- Configure `NTFY_TOPIC` as a GitHub Actions repository **secret**. Existing short topic names such as `Planner211` are supported; allowed characters are letters, digits, underscores, and hyphens (1–128 characters). Configure `NTFY_SERVER` as an optional GitHub Actions repository **variable**; if omitted, the workflow uses `https://ntfy.sh`.
+- No ntfy authentication token is used. The secret protects the topic value from routine workflow-log disclosure; it does **not** make a public ntfy.sh topic private or authenticated.
+- **Privacy warning:** anyone who knows or discovers a public topic may read messages and publish to it. Choose a hard-to-guess topic where possible and send only generic workflow status plus the GitHub Actions run link. Never include issue text, prompts, target repository details, provider errors, or credentials.
 - Notification delivery is best-effort: invalid configuration, network errors, or ntfy outages do not fail or block the Planner workflow. A notification is not proof that a plan was approved, published, or executed.
 - If `NTFY_TOPIC` is unset, the notification step safely skips ntfy delivery. No AI call is made either way.
 
 ## Manual ntfy delivery test
 - The `Manual ntfy Test` workflow is available through Actions → Manual ntfy Test → Run workflow.
 - The confirmation checkbox defaults to off. Select it only when you intentionally want to send one generic test notification to the configured `NTFY_TOPIC`; leaving it off sends nothing.
-- The workflow reads only the `NTFY_TOPIC` and optional `NTFY_SERVER` repository variables, has read-only repository permissions, and does not run the Planner, access AI provider credentials, or modify issues.
+- The workflow reads `NTFY_TOPIC` from repository secrets and optional `NTFY_SERVER` from repository variables, has read-only repository permissions, and does not run the Planner, access AI provider credentials, or modify issues.
 - The test message contains only a generic test workflow label and its GitHub Actions run URL. Public ntfy topic privacy warnings above still apply.
