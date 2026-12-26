@@ -19,6 +19,7 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import re
           import sys
           import urllib.error
           import urllib.request
@@ -29,6 +30,11 @@ jobs:
           ]
           failed = False
 
+          def safe_label(value):
+              if not isinstance(value, (str, int)):
+                  return None
+              return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:64] or None
+
           for name, env_name, endpoint in providers:
               key = os.environ.get(env_name, "").strip()
               if not key:
@@ -38,7 +44,11 @@ jobs:
 
               request = urllib.request.Request(
                   endpoint,
-                  headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
+                  headers={
+                      "Authorization": "Bearer " + key,
+                      "Accept": "application/json",
+                      "User-Agent": "super-genius-planner/1.0 (provider-credential-smoke-test)",
+                  },
                   method="GET",
               )
               try:
@@ -51,7 +61,21 @@ jobs:
                           print(f"{name}: FAIL — unexpected response format/status ({response.status})")
                           failed = True
               except urllib.error.HTTPError as error:
-                  print(f"{name}: FAIL — provider returned HTTP {error.code}")
+                  detail = {}
+                  try:
+                      body = error.read(8192).decode("utf-8", errors="replace")
+                      parsed = json.loads(body)
+                      if isinstance(parsed, dict):
+                          detail = parsed.get("error", parsed)
+                  except (ValueError, UnicodeError):
+                      pass
+
+                  error_type = safe_label(detail.get("type")) if isinstance(detail, dict) else None
+                  error_code = safe_label(detail.get("code")) if isinstance(detail, dict) else None
+                  suffix = ""
+                  if error_type or error_code:
+                      suffix = f" (type={error_type or 'unknown'}, code={error_code or 'unknown'})"
+                  print(f"{name}: FAIL — provider returned HTTP {error.code}{suffix}")
                   failed = True
               except Exception as error:
                   print(f"{name}: FAIL — {type(error).__name__}")
