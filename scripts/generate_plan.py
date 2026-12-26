@@ -34,6 +34,39 @@ def parse_json_output(text: str, label: str) -> dict:
         raise ValueError(f"{label}: invalid JSON output: {e}\n---RAW---\n{cleaned[:1200]}")
 
 
+def _as_list(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str) and value.strip():
+        return [value]
+    return []
+
+
+def normalize_plan(plan: dict) -> dict:
+    if not isinstance(plan, dict):
+        return plan
+    for phase in plan.get("phases", []) or []:
+        if not isinstance(phase, dict):
+            continue
+        for task in phase.get("tasks", []) or []:
+            if not isinstance(task, dict):
+                continue
+            for key in (
+                "verification",
+                "acceptance_criteria",
+                "allowed_paths",
+                "context_files",
+                "depends_on",
+            ):
+                if key in task:
+                    task[key] = _as_list(task[key])
+    # also normalize top-level list fields if any
+    for key in ("verification_checklist", "assumptions", "open_questions"):
+        if key in plan:
+            plan[key] = _as_list(plan[key])
+    return plan
+
+
 def call_llm_json(task: str, system: str, user: str, provider: str, label: str, attempts: int = 3) -> dict:
     prompt = user
     for attempt in range(1, attempts + 1):
@@ -92,6 +125,7 @@ def main():
     prompt_sys = load_prompt("prompt-maker.md")
     plan_user = user_ctx + "\nTRIAGE:\n" + json.dumps(triage, ensure_ascii=False)
     plan = call_llm_json("plan_json", prompt_sys, plan_user, args.provider, "plan")
+    plan = normalize_plan(plan)
 
     if triage.get("complexity") == "complex" or plan.get("risk_level") == "high":
         critic_sys = load_prompt("weak-point-critic.md")
@@ -106,6 +140,7 @@ def main():
                 plan["risk_level"] = "high"
         except Exception as e:
             print(f"[Planner] Critic skipped: {e}", file=sys.stderr)
+        plan = normalize_plan(plan)
 
     Path(args.out_plan).write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("[Planner] plan generated")
