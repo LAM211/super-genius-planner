@@ -1,112 +1,49 @@
-name: "Planner Feedback Loop"
-
+name: Planner Feedback Loop
 on:
   repository_dispatch:
     types: [hub_failure]
   issues:
     types: [labeled]
-
 permissions:
   contents: read
   issues: write
-
 concurrency:
   group: planner-feedback-${{ github.event.issue.number || github.event.client_payload.plan_id || github.run_id }}
   cancel-in-progress: true
-
 jobs:
   feedback:
+    if: ${{ (github.event_name == 'issues' && github.event.label.name == 'plan:replan' && github.event.sender.login == 'LAM211') || (github.event_name == 'repository_dispatch' && github.event.sender.login == 'LAM211') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
-      PLANNER_SUPER_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      NTFY_SERVER: ${{ vars.NTFY_SERVER }}
       GH_TOKEN: ${{ secrets.PLANNER_SUPER_TOKEN }}
     steps:
-      - name: Checkout Planner
-        uses: actions/checkout@v4
-
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Check label trigger
-        id: gate
-        run: |
-          if [ "${{ github.event_name }}" = "issues" ]; then
-            LABEL="${{ github.event.label.name }}"
-            if [ "$LABEL" != "plan:replan" ]; then
-              echo "run=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "issue_number=${{ github.event.issue.number }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "issue_number=${{ github.event.client_payload.planner_issue_number }}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Write feedback payload
-        if: ${{ steps.gate.outputs.run == 'true' }}
+      - run: python -m pip install -r requirements.txt
+      - name: Normalize and validate feedback payload
         run: |
           python - <<'PY'
           import json, os
           from pathlib import Path
-          if os.environ.get("EVENT_NAME") == "repository_dispatch":
-              payload = json.loads(os.environ.get("CLIENT_PAYLOAD", "{}"))
-          else:
-              payload = {
-                  "target_repo": os.environ.get("TARGET_REPO", ""),
-                  "planner_issue_number": int(os.environ.get("ISSUE_NUMBER", "0") or 0),
-                  "plan_id": f"plan-{os.environ.get('ISSUE_NUMBER','0')}",
-                  "hub_run_id": os.environ.get("HUB_RUN_ID", ""),
-                  "hub_run_url": os.environ.get("HUB_RUN_URL", ""),
-                  "failed_stage": "unknown",
-                  "error_category": "unknown",
-                  "error_summary": os.environ.get("ERROR_SUMMARY", "Replan requested by owner"),
-                  "attempt_count": int(os.environ.get("ATTEMPT_COUNT", "0") or 0),
-                  "is_human_only": False,
-                  "human_only_reason": "none",
-                  "suggested_action": "replan_tasks",
-              }
-          Path("/tmp/feedback.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+          event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          event["event_name"]=os.environ["EVENT_NAME"]
+          Path("/tmp/event.json").write_text(json.dumps(event))
           PY
         env:
           EVENT_NAME: ${{ github.event_name }}
-          CLIENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
-          TARGET_REPO: ${{ steps.gate.outputs.target_repo }}
-          ISSUE_NUMBER: ${{ steps.gate.outputs.issue_number }}
-          HUB_RUN_ID: ${{ github.event.client_payload.hub_run_id }}
-          HUB_RUN_URL: ${{ github.event.client_payload.hub_run_url }}
-          ERROR_SUMMARY: ${{ github.event.client_payload.error_summary }}
-          ATTEMPT_COUNT: ${{ github.event.client_payload.attempt_count }}
-
-      - name: Decide action
-        if: ${{ steps.gate.outputs.run == 'true' }}
-        id: decide
+      - run: python scripts/build_feedback_payload.py /tmp/event.json /tmp/feedback.json
+      - id: decide
+        run: python scripts/feedback_handler.py --payload-path /tmp/feedback.json --policy-path config/policy.json --github-output "$GITHUB_OUTPUT"
+      - name: Block for human
+        if: ${{ steps.decide.outputs.action == 'block_for_human' }}
         run: |
-          python scripts/feedback_handler.py \
-            --payload-path /tmp/feedback.json \
-            --policy-path config/policy.json \
-            --github-output "$GITHUB_OUTPUT"
-
-      - name: Notify blocked
-        if: ${{ steps.gate.outputs.run == 'true' && steps.decide.outputs.action == 'block_for_human' }}
+          gh issue edit "${{ github.event.issue.number }}" --remove-label "plan:replan" --add-label "plan:blocked" || true
+      - name: Queue replan request
+        if: ${{ steps.decide.outputs.action == 'replan_tasks' && github.event_name == 'issues' }}
         run: |
-          python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          gh issue edit "${{ steps.gate.outputs.issue_number }}" --remove-label "plan:replan" --add-label "plan:blocked" || true
-
-      - name: Label replan in-progress
-        if: ${{ steps.gate.outputs.run == 'true' && steps.decide.outputs.action == 'replan_tasks' }}
-        run: |
-          gh issue edit "${{ steps.gate.outputs.issue_number }}" --remove-label "plan:replan" --add-label "plan:request" || true
-          python scripts/hub_notify.py --event replan_triggered --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-      - name: Notify on failure
-        if: ${{ failure() }}
-        run: |
-          python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh issue edit "${{ github.event.issue.number }}" --remove-label "plan:replan" --add-label "plan:request"
+      - if: failure()
+        run: python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
