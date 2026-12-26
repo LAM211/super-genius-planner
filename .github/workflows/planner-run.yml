@@ -31,6 +31,10 @@ jobs:
         run: |
           echo "Rejected: ${{ steps.parse.outputs.reason }}"
           exit 1
+      - name: Claim request and prevent duplicate runs
+        if: ${{ steps.parse.outputs.allowed == 'true' }}
+        run: |
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:needs-info" --remove-label "plan:ready" --remove-label "plan:blocked" --add-label "plan:in-progress"
       - name: Prepare request
         run: |
           python - <<'PY'
@@ -59,13 +63,15 @@ jobs:
         if: ${{ steps.needs_info.outputs.needs_info == 'true' }}
         run: |
           python - <<'PY'
-          import json, os, subprocess
+          import json
+          from pathlib import Path
           triage=json.load(open("/tmp/triage.json"))
           questions=triage.get("questions",[])
-          body="### Planner needs more information\\n\\n"+"\\n".join("- "+str(q) for q in questions)+"\\n\\nPlease update this issue, then add the plan:request label."
-          subprocess.run(["gh","issue","comment",os.environ["ISSUE_NUMBER"],"--body",body],check=True)
-          subprocess.run(["gh","issue","edit",os.environ["ISSUE_NUMBER"],"--add-label","plan:needs-info"],check=False)
+          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \`plan:request\` label to resume."
+          Path("/tmp/needs-info.md").write_text(body)
           PY
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:request" --add-label "plan:needs-info"
       - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
         run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
       - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
@@ -78,11 +84,34 @@ jobs:
           from scripts.plan_validation import validate_schema
           validate_schema(json.load(open("/tmp/plan-out/TASKS.json")),"schemas/tasks.schema.json")
           PY
-      - name: Publication disabled pending Owner target allowlist
+      - name: Preserve generated plan outputs
         if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
-        run: echo "Plan validated and rendered. External target publication is not enabled by default."
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: planner-plan-${{ github.event.issue.number }}-run-${{ github.run_id }}
+          path: /tmp/plan-out/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Notify Owner that plan is ready
+        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        run: |
+          cat > /tmp/plan-ready.md <<EOF
+          ## Planner output is ready
+
+          The generated plan files are preserved as a workflow artifact for 30 days.
+
+          [Download/view the Planner artifacts]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+
+          **Target repository:** ${{ steps.parse.outputs.target_repo }}
+
+          Review the generated plan before authorizing any downstream execution. This workflow does not publish to the target repository or authorize code changes.
+          EOF
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/plan-ready.md
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:needs-info" --add-label "plan:ready"
       - if: failure()
-        run: python scripts/hub_notify.py --event blocked --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+        run: |
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --add-label "plan:blocked" || true
+          python scripts/hub_notify.py --event blocked --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   ignore_non_request_events:
     if: ${{ github.event_name != 'issues' || !contains(github.event.issue.labels.*.name, 'plan:request') }}
