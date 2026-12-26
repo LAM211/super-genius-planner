@@ -38,7 +38,7 @@ class FeedbackTests(unittest.TestCase):
         payload.pop("error_summary")
         ok, reason = validate_payload(payload, self.policy)
         self.assertFalse(ok)
-        self.assertIn("missing_field", reason)
+        self.assertIn("schema_invalid", reason)
 
     def test_payload_too_large_fails(self):
         payload = dict(self.valid_payload)
