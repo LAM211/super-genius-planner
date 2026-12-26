@@ -17,7 +17,10 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      GROQ_MODEL: ${{ secrets.GROQ_MODEL }}\n      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}\n      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}\n      NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+      GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+      NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -73,7 +76,8 @@ jobs:
           python - <<'PY'
           import json,os
           d=json.load(open("/tmp/triage.json"))
-          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"\n")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"
+")
           PY
       - name: Ask Owner for missing information
         if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info == 'true' }}
@@ -83,11 +87,17 @@ jobs:
           from pathlib import Path
           triage=json.load(open("/tmp/triage.json"))
           questions=triage.get("questions",[])
-          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \\`plan:request\\` label to resume."
+          body="### Planner needs more information
+
+"+"
+".join("- "+str(q) for q in questions)+"
+
+After updating this issue, add the \\`plan:request\\` label to resume."
           Path("/tmp/needs-info.md").write_text(body)
           PY
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md
-          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:request" --add-label "plan:needs-info"\n          python scripts/hub_notify.py --event needs_info --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:request" --add-label "plan:needs-info"
+          python scripts/hub_notify.py --event needs_info --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: python scripts/run_playbooks.py --plan-json /tmp/plan.json --triage-json /tmp/triage.json --out /tmp/playbooks.json
       - if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
@@ -123,7 +133,8 @@ jobs:
           Review the generated plan before authorizing any downstream execution. This workflow does not publish to the target repository or authorize code changes.
           EOF
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/plan-ready.md
-          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:needs-info" --add-label "plan:ready"\n          python scripts/hub_notify.py --event plan_ready --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:needs-info" --add-label "plan:ready"
+          python scripts/hub_notify.py --event plan_ready --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - if: ${{ failure() && steps.live_request.outputs.active == 'true' }}
         run: |
           gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:in-progress" --add-label "plan:blocked" || true
