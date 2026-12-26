@@ -1,60 +1,40 @@
-# Super Genius Planner — Specification
+# Super Genius Planner V2 — Specification
 
-**Version:** 1.0.0  
-**Mode:** Zero-Cost  
-**Visibility:** Public  
-**Role:** Layer 0 — Strategic Planner before Coder & Central Hub
+**Version:** 2.0.0 | **Role:** Prompt Compiler + Project Context Builder + Task Graph Planner
 
----
+## Purpose and boundary
+Convert Owner-authorized requests into validated, coding-agent-ready prompts and task graphs. This Planner does not itself execute coding agents, write application source code, merge PRs, deploy, sign APKs, or grant authority to downstream agents.
 
-## 1. Purpose
-Convert a simple issue into a structured Master Prompt, execution plan, task list, weak-point analysis, and HTML report for downstream app building, without writing app code directly.
+## Architecture
+1. Deterministic authorization, policy, state, quota, and routing kernel.
+2. Bounded context builder using only supplied/approved context.
+3. Stage-based model routing: low-cost triage, stronger plan generation, critic only for complex/high-risk.
+4. Prompt compiler for generic, Claude, Codex, Cursor, Gemini, and Windsurf prompt formats; these are output formats, not claimed live integrations.
+5. Runtime JSON Schema validation plus semantic validation of IDs, dependencies, cycles, and safe paths.
+6. Mandatory deterministic playbook gate before rendering.
+7. Report, master prompt, agent prompt, task graph, and spec draft.
+8. Schema-validated feedback with bounded replan cycles.
 
-## 2. Boundaries
-- Must not write application code.
-- Must not build or sign APKs.
-- Must not include secrets, tokens, keystores, or raw logs.
-- Must respect protected paths and forbidden rules.
+## Cost policy
+- No AI for deterministic tasks.
+- Maximum 3 model calls per run; critic only when warranted.
+- Stage-specific input/output caps, timeout, and bounded retries.
+- Free-tier settings are preferences, not guaranteed availability or quota.
+- No unverified provider fallback. Stop rather than silently exceed budgets.
 
-## 3. Inputs
-- GitHub Issue fields: Target Repo, Request Type, Complexity Mode, Rough Idea/Problem, Constraints, Existing Context, Priority.
-- Optional Hub feedback payload for replanning.
+## Security and authority
+- Owner-only issue author and event sender checks.
+- Exact owner/repository allowlist required.
+- External publication disabled by default.
+- Never place credentials in prompts, generated outputs, or issue bodies.
+- No auto-merge, deployment, credential changes, or protected-path modifications.
+- Generated prompts never authorize coder execution.
 
-## 4. Processing
-- Stage 1 Triage: determine ready vs needs_info, complexity, section mode (4/7/7+), and playbook keys.
-- Stage 2 Plan JSON: produce summary, assumptions, master_prompt sections, phases/tasks, weak_points, verification_checklist, diagram_spec.
-- Hybrid Critic: deterministic playbook checks first; LLM critic only for complex/high-risk plans.
-- Render outputs with Python templates.
+## Validation and CI
+- Draft 2020-12 runtime schema validation.
+- Unique task IDs, existing dependencies, cycle detection, safe relative paths.
+- Deterministic playbooks fail closed.
+- CI runs on pushes and pull requests.
 
-## 5. Outputs
-Placed in target repo under `docs/plans/plan-<issue>/`:
-- `REPORT.html`
-- `MASTER_PROMPT.md`
-- `TASKS.json`
-- `SPEC_DRAFT.md`
-
-## 6. Labels
-- `plan:request`, `plan:in-progress`, `plan:needs-info`, `plan:ready`, `plan:replan`, `plan:blocked`, `plan:approved`
-
-## 7. Feedback Loop
-- Hub failure via `repository_dispatch` or `plan:replan` label.
-- Payload limited to structured summary + sanitized excerpt (max 40 lines) + hub_run_url; max 16 KB; no secrets.
-- Loop guard: max replan cycles 3, cooldown 10 minutes, same-error detection, concurrency lock.
-- Human-only reasons trigger `plan:blocked` + ntfy.
-
-## 8. Guardrails
-- No deleting or weakening tests, lint, schema, validators.
-- No hardcoding secrets.
-- No bypassing phase gates.
-- No downgrading versionCode.
-- No weakening preflight or diff guard.
-- Protected paths: `.github/workflows/**`, `scripts/**`, `apps-registry.json`, `*.keystore`, `*.jks`.
-
-## 9. Notifications
-ntfy events mapped in `config/policy.json`: needs_info, plan_ready, blocked, replan_triggered, hub_build_failed, hub_published.
-
-## 10. Zero-Cost Rules
-- Use Free LLM pool (Gemini → Groq → NVIDIA).
-- Use GitHub Issues/labels/state as storage.
-- Use Python templates for HTML/SVG rendering.
-- Public repo for unlimited Actions minutes, with owner-only trigger restriction.
+## Limitations
+No live provider availability verification, live quota guarantee, external coder execution, token-scope inspection, target-repository allowlist setup, or deployment is performed by this specification.
