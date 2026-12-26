@@ -23,7 +23,7 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 1. Configure `GEMINI_API_KEY`, `GROQ_API_KEY`, and `GROQ_MODEL` as Actions repository secrets.
 2. The Planner workflows use the scoped built-in `GITHUB_TOKEN` for issue comments/labels. `PLANNER_SUPER_TOKEN` is reserved for future cross-repository publication only; before enabling it, verify it is a fine-grained token limited to approved target repos with only required Contents/PR write permissions, and no admin, Actions, or secrets permissions.
 3. Review `config/policy.json`; add target repositories only after Owner approval.
-4. Install dependencies: `python -m pip install -r requirements-dev.txt`.
+4. Install dependencies: `python -m pip install -r requirements.txt`.
 5. Run tests: `python -m pytest tests/ -v`.
 
 ## Artifacts
