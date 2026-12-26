@@ -56,23 +56,23 @@ class PlannerPipelineTests(unittest.TestCase):
     def _run(self, triage, plan, critic=None):
         tmp = tempfile.TemporaryDirectory()
         root = Path(tmp.name)
-            issue = root / "issue.json"
-            triage_out = root / "triage.json"
-            plan_out = root / "plan.json"
-            issue.write_text(json.dumps({
-                "target_repo": "owner/repo",
-                "request_type": "documentation",
-                "rough_idea": "Improve documentation"
-            }), encoding="utf-8")
-            argv = ["generate_plan.py", "--issue-json", str(issue),
-                    "--out-triage", str(triage_out), "--out-plan", str(plan_out)]
-            responses = [triage, plan]
-            if critic is not None:
-                responses.append(critic)
-            with patch.object(sys, "argv", argv), patch.object(
-                generate_plan, "call_llm_json", side_effect=responses
-            ) as llm:
-                result = generate_plan.main()
+        issue = root / "issue.json"
+        triage_out = root / "triage.json"
+        plan_out = root / "plan.json"
+        issue.write_text(json.dumps({
+            "target_repo": "owner/repo",
+            "request_type": "documentation",
+            "rough_idea": "Improve documentation"
+        }), encoding="utf-8")
+        argv = ["generate_plan.py", "--issue-json", str(issue),
+                "--out-triage", str(triage_out), "--out-plan", str(plan_out)]
+        responses = [triage, plan]
+        if critic is not None:
+            responses.append(critic)
+        with patch.object(sys, "argv", argv), patch.object(
+            generate_plan, "call_llm_json", side_effect=responses
+        ) as llm:
+            result = generate_plan.main()
         return result, triage_out, plan_out, llm, root, tmp
 
     def test_ready_request_runs_triage_plan_and_writes_valid_plan(self):
@@ -97,7 +97,7 @@ class PlannerPipelineTests(unittest.TestCase):
             "questions": ["Which platform is targeted?"],
             "playbook_keys": []
         }
-        result, triage_out, plan_out, llm, root = self._run(triage, valid_plan())
+        result, triage_out, plan_out, llm, root, tmp = self._run(triage, valid_plan())
         self.assertEqual(result, 0)
         self.assertTrue(triage_out.exists())
         self.assertFalse(plan_out.exists())
