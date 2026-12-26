@@ -4,13 +4,10 @@
   "cost_mode": "zero_cost_preferred",
   "visibility": "public",
   "llm": {
-    "provider_order": [
-      "gemini"
-    ],
-    "stage_1_triage": "fast",
-    "stage_2_plan_json": "balanced",
-    "hybrid_critic": true,
-    "llm_critic_only_if_complex_or_high_risk": true
+    "triage_model": "gemini-flash-lite",
+    "planning_model": "gemini-flash",
+    "critic_model": "gemini-flash-lite",
+    "critic_only_if_complex_or_high_risk": true
   },
   "limits": {
     "max_questions": 5,
@@ -25,7 +22,7 @@
     "max_input_chars_per_call": 16000,
     "max_output_tokens_per_call": 6000,
     "max_total_output_tokens_per_run": 9000,
-    "max_retries_per_call": 1,
+    "max_retries_per_call": 0,
     "critic_only_for_complex_or_high_risk": true
   },
   "allowed_prompt_section_modes": [
