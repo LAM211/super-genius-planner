@@ -11,16 +11,16 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 
 ## Cost and model routing
 - Parsing, validation, graph checks, rendering, and routing are deterministic and make no AI calls.
-- Triage uses the configured low-cost model; plan generation uses the configured stronger model.
-- Critic runs only for complex/high-risk plans.
-- Calls, retries, input characters, output tokens, and runtime are bounded.
-- Gemini model IDs and free quotas are configurable examples, not a live availability guarantee. Verify the provider catalogue and quota before enabling.
-- Groq, NVIDIA, and OpenRouter use OpenAI-compatible chat-completion adapters. All three are disabled by default; verify account access, model availability, quota, and secret configuration before explicitly enabling or adding one to a stage's `fallback_order`.
-- OpenRouter is configured with `OPENROUTER_API_KEY` and defaults to `openrouter/free`, which routes each request to an available free chat model. An optional `OPENROUTER_MODEL` can select a specific model slug. Free routing is rate-limited and availability/model capabilities can vary; do not assume it is production-stable.
-- No unverified provider fallback is enabled. Agent-specific prompts are generated locally; no Claude/Codex/Cursor/Windsurf API integration is claimed.
+- Gemini remains the primary provider for triage, planning, and critic stages.
+- Groq is enabled as a fallback for each AI stage when the primary provider returns a retryable status (429, 500, 502, 503, 504) or a transport/runtime error. Non-retryable HTTP errors stop fallback.
+- The Planner workflow reads `GROQ_API_KEY` and `GROQ_MODEL` from GitHub Actions repository secrets. Configure both secrets before triggering a planning run; missing credentials fail closed. Secret values are never printed by the workflow.
+- Calls, retries, input characters, output tokens, and runtime are bounded. The per-run ceiling is 6 provider attempts and 15,800 reserved output tokens, sufficient for primary-plus-Groq attempts across triage, plan, and optional critic. Actual successful runs generally use fewer calls/tokens; failed provider attempts consume reservations conservatively.
+- Gemini model IDs and free quotas are configurable examples, not a live availability guarantee. Verify provider catalogue and quota before enabling.
+- NVIDIA and OpenRouter adapters remain disabled. OpenRouter's free model router is rate-limited and availability/model capabilities can vary; do not assume it is production-stable.
+- Agent-specific prompts are generated locally; no Claude/Codex/Cursor/Windsurf API integration is claimed.
 
 ## Setup
-1. Configure `GEMINI_API_KEY` as an Actions secret.
+1. Configure `GEMINI_API_KEY`, `GROQ_API_KEY`, and `GROQ_MODEL` as Actions repository secrets.
 2. The Planner workflows use the scoped built-in `GITHUB_TOKEN` for issue comments/labels. `PLANNER_SUPER_TOKEN` is reserved for future cross-repository publication only; before enabling it, verify it is a fine-grained token limited to approved target repos with only required Contents/PR write permissions, and no admin, Actions, or secrets permissions.
 3. Review `config/policy.json`; add target repositories only after Owner approval.
 4. Install dependencies: `python -m pip install -r requirements.txt`.

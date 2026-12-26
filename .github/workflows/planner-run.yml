@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 8
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -81,7 +83,7 @@ jobs:
           from pathlib import Path
           triage=json.load(open("/tmp/triage.json"))
           questions=triage.get("questions",[])
-          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \`plan:request\` label to resume."
+          body="### Planner needs more information\n\n"+"\n".join("- "+str(q) for q in questions)+"\n\nAfter updating this issue, add the \\`plan:request\\` label to resume."
           Path("/tmp/needs-info.md").write_text(body)
           PY
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/needs-info.md

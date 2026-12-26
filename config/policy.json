@@ -18,10 +18,10 @@
     "cancel_in_progress_on_new_event": true
   },
   "budgets": {
-    "max_calls_per_run": 3,
+    "max_calls_per_run": 6,
     "max_input_chars_per_call": 16000,
     "max_output_tokens_per_call": 6000,
-    "max_total_output_tokens_per_run": 9000,
+    "max_total_output_tokens_per_run": 15800,
     "max_retries_per_call": 0,
     "critic_only_for_complex_or_high_risk": true
   },

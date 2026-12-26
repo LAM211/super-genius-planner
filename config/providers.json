@@ -6,21 +6,21 @@
   "stages": {
     "triage": {
       "preferred_order": ["gemini-flash-lite"],
-      "fallback_order": [],
+      "fallback_order": ["groq"],
       "temperature": 0.1,
       "max_output_tokens": 700,
       "max_input_chars": 7000
     },
     "plan_json": {
       "preferred_order": ["gemini-flash"],
-      "fallback_order": [],
+      "fallback_order": ["groq"],
       "temperature": 0.2,
       "max_output_tokens": 6000,
       "max_input_chars": 16000
     },
     "critic": {
       "preferred_order": ["gemini-flash-lite"],
-      "fallback_order": [],
+      "fallback_order": ["groq"],
       "temperature": 0.1,
       "max_output_tokens": 1200,
       "max_input_chars": 10000
@@ -42,7 +42,7 @@
       "type": "gemini"
     },
     "groq": {
-      "enabled": false,
+      "enabled": true,
       "api_key_env": "GROQ_API_KEY",
       "model_env": "GROQ_MODEL",
       "base_url": "https://api.groq.com/openai/v1/chat/completions",
@@ -64,5 +64,5 @@
       "type": "openai_compatible"
     }
   },
-  "notes": "Groq, NVIDIA, and OpenRouter adapters are present but disabled by default. OpenRouter uses the openrouter/free model router unless OPENROUTER_MODEL overrides it. Enable only after Owner verifies API access, model suitability, quotas, and secret configuration. No unverified provider fallback is enabled. Gemini model IDs are configurable defaults, not a live availability or free-quota guarantee."
+  "notes": "Gemini remains primary. Groq is enabled only as a stage fallback after retryable Gemini/provider failures (429, 500, 502, 503, 504) or transport errors. GitHub Actions must provide GROQ_API_KEY and GROQ_MODEL; missing credentials fail closed. NVIDIA and OpenRouter remain disabled. OpenRouter uses the openrouter/free model router when later enabled; free routing is rate-limited and availability/model capabilities can vary. Gemini model IDs are configurable defaults, not a live availability or free-quota guarantee."
 }
