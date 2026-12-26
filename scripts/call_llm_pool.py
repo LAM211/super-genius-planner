@@ -14,8 +14,8 @@ def call_provider(name,cfg,stage,system,user):
  model=os.getenv(cfg.get("model_env",""),"").strip() or cfg["default_model"]
  timeout=min(int(stage.get("timeout_seconds",45)),60);max_tokens=int(stage.get("max_output_tokens",1200))
  if cfg.get("type")=="gemini":
-  url=f'{cfg["base_url"].rstrip("/")}/{model}:generateContent?key={key}'
-  data=_post_json(url,{"contents":[{"role":"user","parts":[{"text":system+"\n\n"+user}]}],"generationConfig":{"temperature":float(stage.get("temperature",.1)),"maxOutputTokens":max_tokens}},{"Content-Type":"application/json"},timeout)
+  url=f'{cfg["base_url"].rstrip("/")}/{model}:generateContent'
+  data=_post_json(url,{"contents":[{"role":"user","parts":[{"text":system+"\n\n"+user}]}],"generationConfig":{"temperature":float(stage.get("temperature",.1)),"maxOutputTokens":max_tokens}},{"Content-Type":"application/json","x-goog-api-key":key},timeout)
   return data["candidates"][0]["content"]["parts"][0]["text"]
  url=cfg["base_url"];data=_post_json(url,{"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":user}],"temperature":float(stage.get("temperature",.1)),"max_tokens":max_tokens},{"Content-Type":"application/json","Authorization":"Bearer "+key},timeout)
  return data["choices"][0]["message"]["content"]
