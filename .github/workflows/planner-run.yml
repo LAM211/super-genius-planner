@@ -20,22 +20,34 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - id: live_request
+        name: Confirm request is still active before spending tokens
+        run: |
+          ACTIVE="$(gh issue view "$ISSUE_NUMBER" --json labels --jq '[.labels[].name] | index("plan:request") != null')"
+          echo "active=$ACTIVE" >> "$GITHUB_OUTPUT"
+          if [ "$ACTIVE" != "true" ]; then
+            echo "Request was already claimed or withdrawn; skipping duplicate queued run."
+          fi
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with: {python-version: "3.11"}
-      - run: python -m pip install -r requirements.txt
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        run: python -m pip install -r requirements.txt
       - id: parse
+        if: ${{ steps.live_request.outputs.active == 'true' }}
         name: Fail-closed owner and target authorization
         run: python scripts/parse_issue.py --event-path "$GITHUB_EVENT_PATH" --policy-path config/policy.json --github-output "$GITHUB_OUTPUT"
       - name: Stop unless authorized
-        if: ${{ steps.parse.outputs.allowed != 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.parse.outputs.allowed != 'true' }}
         run: |
           echo "Rejected: ${{ steps.parse.outputs.reason }}"
           exit 1
       - name: Claim request and prevent duplicate runs
-        if: ${{ steps.parse.outputs.allowed == 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.parse.outputs.allowed == 'true' }}
         run: |
           gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:needs-info" --remove-label "plan:ready" --remove-label "plan:blocked" --add-label "plan:in-progress"
       - name: Prepare request
+        if: ${{ steps.live_request.outputs.active == 'true' }}
         run: |
           python - <<'PY'
           import json,os
@@ -51,8 +63,10 @@ jobs:
           CONSTRAINTS: ${{ steps.parse.outputs.constraints }}
           EXISTING_CONTEXT: ${{ steps.parse.outputs.existing_context }}
           PRIORITY: ${{ steps.parse.outputs.priority }}
-      - run: python scripts/generate_plan.py --issue-json /tmp/issue.json --out-triage /tmp/triage.json --out-plan /tmp/plan.json
+      - if: ${{ steps.live_request.outputs.active == 'true' }}
+        run: python scripts/generate_plan.py --issue-json /tmp/issue.json --out-triage /tmp/triage.json --out-plan /tmp/plan.json
       - id: needs_info
+        if: ${{ steps.live_request.outputs.active == 'true' }}
         run: |
           python - <<'PY'
           import json,os
@@ -60,7 +74,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("needs_info="+str(d.get("status")=="needs_info").lower()+"\n")
           PY
       - name: Ask Owner for missing information
-        if: ${{ steps.needs_info.outputs.needs_info == 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info == 'true' }}
         run: |
           python - <<'PY'
           import json
@@ -77,7 +91,7 @@ jobs:
       - if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
         run: python scripts/render_outputs.py --plan-json /tmp/plan.json --out-dir /tmp/plan-out --issue-number "$ISSUE_NUMBER" --target-repo "${{ steps.parse.outputs.target_repo }}"
       - name: Validate rendered task artifact
-        if: ${{ steps.needs_info.outputs.needs_info != 'true' }}
+        if: ${{ steps.live_request.outputs.active == 'true' && steps.needs_info.outputs.needs_info != 'true' }}
         run: |
           python - <<'PY'
           import json
@@ -108,9 +122,9 @@ jobs:
           EOF
           gh issue comment "$ISSUE_NUMBER" --body-file /tmp/plan-ready.md
           gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --remove-label "plan:needs-info" --add-label "plan:ready"
-      - if: failure()
+      - if: ${{ failure() && steps.live_request.outputs.active == 'true' }}
         run: |
-          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:in-progress" --add-label "plan:blocked" || true
+          gh issue edit "$ISSUE_NUMBER" --remove-label "plan:request" --remove-label "plan:in-progress" --add-label "plan:blocked" || true
           python scripts/hub_notify.py --event blocked --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
   ignore_non_request_events:
