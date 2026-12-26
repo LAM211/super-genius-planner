@@ -6,7 +6,10 @@ import json
 import re
 import sys
 from pathlib import Path
-from prompt_compiler import compile_prompt
+try:
+    from .prompt_compiler import compile_prompt
+except ImportError:
+    from prompt_compiler import compile_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "templates"
