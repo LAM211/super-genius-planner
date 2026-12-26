@@ -1,6 +1,10 @@
 name: Planner Run
 on:
-  issues: {types: [opened, edited, labeled]}
+  issues:
+    types:
+      - opened
+      - edited
+      - labeled
 permissions: {contents: read, issues: write}
 concurrency: {group: planner-issue-${{ github.event.issue.number }}, cancel-in-progress: true}
 jobs:
