@@ -94,6 +94,11 @@ def build_tasks_json(plan: dict, issue_number: int, target_repo: str, now_iso: s
             "Do not weaken preflight or diff guard.",
         ],
     }
+    policy = json.loads((ROOT / "config" / "policy.json").read_text(encoding="utf-8"))
+    max_attempts_limit = int(policy.get("limits", {}).get("max_attempts_per_task", 3))
+    if max_attempts_limit < 1:
+        raise ValueError("max_attempts_per_task must be at least 1")
+
     tasks = []
     for ph in plan.get("phases", []):
         for t in ph.get("tasks", []):
@@ -115,7 +120,7 @@ def build_tasks_json(plan: dict, issue_number: int, target_repo: str, now_iso: s
                 "context_files": t.get("context_files", []),
                 "acceptance_criteria": acc,
                 "verification": ver,
-                "max_attempts": int(t.get("max_attempts", 3)),
+                "max_attempts": min(max(1, int(t.get("max_attempts", max_attempts_limit))), max_attempts_limit),
                 "attempts": 0,
                 "notes": t.get("notes", ""),
             })
