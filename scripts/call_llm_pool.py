@@ -1,11 +1,38 @@
 #!/usr/bin/env python3
-"""Bounded provider routing with explicit opt-in adapters and no silent retry storm."""
+"""Bounded provider routing with per-run call and output-token reservations."""
 import json,os,sys,urllib.error,urllib.request
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 
 def load_providers(path=None):
  return json.loads(Path(path or ROOT/"config/providers.json").read_text(encoding="utf-8"))
+
+class RunBudget:
+ """Conservative budget: reserve each request's full output cap before sending it."""
+ def __init__(self,policy=None):
+  policy=policy or json.loads((ROOT/"config"/"policy.json").read_text(encoding="utf-8"))
+  limits=policy.get("budgets",{})
+  self.max_calls=int(limits.get("max_calls_per_run",3))
+  self.max_input_chars=int(limits.get("max_input_chars_per_call",16000))
+  self.max_output_tokens_per_call=int(limits.get("max_output_tokens_per_call",6000))
+  self.max_total_output_tokens=int(limits.get("max_total_output_tokens_per_run",9000))
+  if min(self.max_calls,self.max_input_chars,self.max_output_tokens_per_call,self.max_total_output_tokens)<1:
+   raise ValueError("LLM budget limits must all be at least 1")
+  self.calls=0
+  self.reserved_output_tokens=0
+
+ def reserve(self,requested_tokens):
+  if self.calls>=self.max_calls:
+   raise RuntimeError("LLM run call budget exhausted")
+  remaining=self.max_total_output_tokens-self.reserved_output_tokens
+  if remaining<1:
+   raise RuntimeError("LLM run output-token budget exhausted")
+  granted=min(int(requested_tokens),self.max_output_tokens_per_call,remaining)
+  if granted<1:
+   raise RuntimeError("LLM per-call output-token budget exhausted")
+  self.calls+=1
+  self.reserved_output_tokens+=granted
+  return granted
 
 def _post_json(url,payload,headers,timeout):
  req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers=headers,method="POST")
@@ -29,10 +56,12 @@ def call_provider(name,cfg,stage,system,user):
   return data["choices"][0]["message"]["content"]
  raise RuntimeError("unsupported configured provider type")
 
-def call_llm(stage_name,system_prompt,user_prompt,preferred="auto",config_path=None):
+def call_llm(stage_name,system_prompt,user_prompt,preferred="auto",config_path=None,budget=None):
  cfg=load_providers(config_path);stage=cfg.get("stages",{}).get(stage_name)
  if not stage:raise ValueError("Unknown LLM stage: "+stage_name)
  max_chars=int(stage.get("max_input_chars",12000))
+ if budget:
+  max_chars=min(max_chars,budget.max_input_chars)
  system_prompt=system_prompt[:max_chars//3]
  user_prompt=user_prompt[:max_chars-len(system_prompt)]
  providers=cfg.get("providers",{})
@@ -46,7 +75,10 @@ def call_llm(stage_name,system_prompt,user_prompt,preferred="auto",config_path=N
  for name in order:
   item=providers.get(name)
   if not item or item.get("enabled",True) is not True:continue
-  try:return call_provider(name,item,stage,system_prompt,user_prompt)
+  request_stage=dict(stage)
+  if budget:
+   request_stage["max_output_tokens"]=budget.reserve(int(stage.get("max_output_tokens",1200)))
+  try:return call_provider(name,item,request_stage,system_prompt,user_prompt)
   except urllib.error.HTTPError as e:
    errors.append(f"{name}:HTTP_{e.code}")
    if e.code not in cfg.get("retry_on_status",[429,500,502,503,504]):break
