@@ -7,6 +7,8 @@ def validate_payload(payload,policy):
  if not isinstance(payload,dict):return False,"payload_not_object"
  try:validate_schema(payload,ROOT/"schemas"/"feedback-payload.schema.json")
  except Exception as e:return False,"schema_invalid:"+str(e)[:300]
+ allowed=set(policy.get("target_repositories",{}).get("allowed",[]))
+ if payload.get("target_repo") not in allowed:return False,"target_repo_not_allowlisted"
  size=len(json.dumps(payload,ensure_ascii=False).encode())
  if size>int(policy.get("feedback_loop",{}).get("payload_max_bytes",16384)):return False,"payload_too_large"
  if len((payload.get("excerpt") or "").splitlines())>int(policy.get("feedback_loop",{}).get("excerpt_max_lines",40)):return False,"excerpt_too_long"
