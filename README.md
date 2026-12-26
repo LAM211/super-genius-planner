@@ -15,7 +15,8 @@ Owner-authorized prompt compiler and planning control plane. It converts request
 - Critic runs only for complex/high-risk plans.
 - Calls, retries, input characters, output tokens, and runtime are bounded.
 - Gemini model IDs and free quotas are configurable examples, not a live availability guarantee. Verify the provider catalogue and quota before enabling.
-- Groq and NVIDIA use OpenAI-compatible chat-completion adapters. Their adapters are present but disabled by default; set `GROQ_API_KEY` + `GROQ_MODEL` or `NVIDIA_API_KEY` + `NVIDIA_MODEL`, verify access/quota, then explicitly enable and add them to a stage's `fallback_order`.
+- Groq, NVIDIA, and OpenRouter use OpenAI-compatible chat-completion adapters. All three are disabled by default; verify account access, model availability, quota, and secret configuration before explicitly enabling or adding one to a stage's `fallback_order`.
+- OpenRouter is configured with `OPENROUTER_API_KEY` and defaults to `openrouter/free`, which routes each request to an available free chat model. An optional `OPENROUTER_MODEL` can select a specific model slug. Free routing is rate-limited and availability/model capabilities can vary; do not assume it is production-stable.
 - No unverified provider fallback is enabled. Agent-specific prompts are generated locally; no Claude/Codex/Cursor/Windsurf API integration is claimed.
 
 ## Setup

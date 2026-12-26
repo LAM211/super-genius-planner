@@ -54,7 +54,15 @@
       "model_env": "NVIDIA_MODEL",
       "base_url": "https://integrate.api.nvidia.com/v1/chat/completions",
       "type": "openai_compatible"
+    },
+    "openrouter-free": {
+      "enabled": false,
+      "api_key_env": "OPENROUTER_API_KEY",
+      "model_env": "OPENROUTER_MODEL",
+      "default_model": "openrouter/free",
+      "base_url": "https://openrouter.ai/api/v1/chat/completions",
+      "type": "openai_compatible"
     }
   },
-  "notes": "Groq and NVIDIA adapters are present but disabled by default. Enable only after Owner verifies model IDs, account access, quotas, and secret configuration. No unverified fallback providers are enabled. Gemini model IDs are configurable defaults, not a live availability or free-quota guarantee."
+  "notes": "Groq, NVIDIA, and OpenRouter adapters are present but disabled by default. OpenRouter uses the openrouter/free model router unless OPENROUTER_MODEL overrides it. Enable only after Owner verifies API access, model suitability, quotas, and secret configuration. No unverified provider fallback is enabled. Gemini model IDs are configurable defaults, not a live availability or free-quota guarantee."
 }
